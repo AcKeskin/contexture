@@ -70,7 +70,7 @@ verdict: <latest iteration verdict>
 open_or_claimed: 0    # > 0 means the review is NOT done — items unverified
 ```
 
-`open_or_claimed` on the root frontmatter is the single at-a-glance "is this actually closed?" number. A `Code Reviews.base` view can filter `open_or_claimed > 0` to list reviews with unfinished verification.
+`open_or_claimed` on the root frontmatter is the single at-a-glance "is this actually closed?" number. The `Code Reviews.base` that `vault-base.mjs` writes (see [outputs.md](outputs.md)) reads it, falling back to `open` plus `kept` on single-pass notes, to list reviews with unfinished verification.
 
 ## Finding status (carried across iterations)
 

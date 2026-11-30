@@ -27,7 +27,7 @@
     },
     {
       "name": "contexture-ui",
-      "version": "0.7.0",
+      "version": "0.8.0",
       "description": "Work pane and status line for contexture: files, plan steps and the rules primed this session, beside the chat.",
       "author": {
         "name": "Ali Can Keskin",
@@ -56,6 +56,26 @@
       },
       "source": "./mods/contexture-ui",
       "strict": false
+    },
+    {
+      "name": "contexture-career",
+      "source": "./plugins/contexture-career",
+      "version": "0.8.0",
+      "strict": false,
+      "description": "Job-search skills: tailor a resume, ATS audit, cover letters, application forms, interview prep and salary negotiation, all in your own voice from a local career profile.",
+      "author": {
+        "name": "Ali Can Keskin",
+        "url": "https://github.com/AcKeskin"
+      },
+      "license": "MIT",
+      "keywords": [
+        "resume",
+        "cv",
+        "ats",
+        "cover-letter",
+        "interview",
+        "salary"
+      ]
     }
   ]
 }

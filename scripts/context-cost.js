@@ -51,27 +51,11 @@
 
 const fs = require('fs');
 const path = require('path');
+const { resolveTokenizer } = require('./lib/tokens');
 
 const ROOT = path.resolve(__dirname, '..');
 
 // --- Tokenizer resolution (method is reported, never silent) -----------------
-
-function resolveTokenizer() {
-  try {
-    const { encode } = require('gpt-tokenizer');
-    return { name: 'BPE (gpt-tokenizer, o200k_base)', count: (t) => encode(t).length, bpe: true };
-  } catch {}
-  try {
-    const { get_encoding } = require('@dqbd/tiktoken');
-    const enc = get_encoding('o200k_base');
-    return { name: 'BPE (@dqbd/tiktoken, o200k_base)', count: (t) => enc.encode(t).length, bpe: true };
-  } catch {}
-  return {
-    name: 'chars/4 heuristic (no BPE tokenizer installed; words/0.75 cross-check shown)',
-    count: (t) => Math.ceil(t.length / 4),
-    bpe: false,
-  };
-}
 
 function wordsCount(text) {
   const words = text.split(/\s+/).filter(Boolean).length;

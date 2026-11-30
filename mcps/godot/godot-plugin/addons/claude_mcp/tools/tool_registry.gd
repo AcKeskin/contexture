@@ -170,6 +170,18 @@ func _cli_descriptors() -> Array:
 			},
 			"surface": "cli",
 		},
+		{
+			"name": "api_lookup",
+			"description": "Look up the Godot API in this engine version's own docs (not memory of another version). query: a class (Node2D) gives its parents, summary and member names; Class.member (CharacterBody2D.move_and_slide) gives the signature and docs, searching parent classes too; any other text searches class and member names. First call dumps the API once (a few seconds).",
+			"inputSchema": {
+				"type": "object",
+				"required": ["query"],
+				"properties": {
+					"query": {"type": "string", "description": "Class, Class.member, a global function, or a name to search."}
+				}
+			},
+			"surface": "cli",
+		},
 	]
 	# C#-only: surface dotnet_build only when this is a C# project, proving the
 	# descriptor drives the conditional tool surface (no TypeScript change).

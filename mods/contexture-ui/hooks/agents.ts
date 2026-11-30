@@ -71,3 +71,33 @@ export function isReadyToConverge(rows: readonly AgentRow[], since: number): boo
 
 export const CONVERGE =
   "Converge the subagents' results: merge their work, run the full tests, then check it against the goal."
+
+// Where the app has no main view to switch (the desktop app), Open shows the
+// agent's transcript in the tab instead: what it was told (›), what it said,
+// and the tools it ran (→). The newest MAX_TRANSCRIPT_LINES are kept.
+const MAX_TRANSCRIPT_LINES = 2000
+
+export function transcriptLines(
+  messages: ReadonlyArray<{ role: string; text: string; toolUses: ReadonlyArray<{ tool: string; input: unknown }> }>,
+  summary: (tool: string, input: unknown) => string,
+): string[] {
+  const lines: string[] = []
+  for (const m of messages) {
+    const mark = m.role === 'user' ? '› ' : ''
+    for (const line of m.text.split('\n')) if (line.trim() !== '') lines.push(mark + line.trimEnd())
+    for (const u of m.toolUses) lines.push(`→ ${summary(u.tool, u.input)}`)
+  }
+  return lines.slice(-MAX_TRANSCRIPT_LINES)
+}
+
+// The `size` lines in view, `back` lines up from the newest (0 follows the newest).
+export function transcriptWindow(
+  lines: readonly string[],
+  back: number,
+  size: number,
+): { shown: string[]; first: number; back: number; hasOlder: boolean; hasNewer: boolean } {
+  const b = Math.min(Math.max(0, back), Math.max(0, lines.length - size))
+  const end = lines.length - b
+  const first = Math.max(0, end - size)
+  return { shown: lines.slice(first, end), first, back: b, hasOlder: first > 0, hasNewer: b > 0 }
+}

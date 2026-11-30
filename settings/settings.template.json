@@ -234,6 +234,16 @@
         }
       ]
     },
+    "inbox": {
+      "SessionStart": [
+        {
+          "matcher": "startup",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/inbox-nudge.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
     "commandFacts": {
       "SessionStart": [
         {
@@ -287,6 +297,31 @@
         {
           "hooks": [
             { "type": "command", "command": "node __HOME__/.claude/hooks/skill-trace.js", "timeout": 5, "async": true }
+          ]
+        }
+      ]
+    },
+    "testsFresh": {
+      "PostToolUse": [
+        {
+          "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/tests-fresh.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "PostToolUseFailure": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/tests-fresh.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "Stop": [
+        {
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/tests-fresh.js", "timeout": 5 }
           ]
         }
       ]

@@ -18,8 +18,9 @@ Read when the step you are on points here, or when something fails.
 - Module-map edges come from the codemap's `## Dependencies` section, falling back to synthesis from `## File deps`. File-graph edges come from `## File deps`. Quality is bounded by `update-codemap`'s extraction (tree-sitter AST across 12 languages; basename-index resolution for bare-name C++ includes; regex only as a no-deps fallback). Cross-language imports may be missed.
 - Class-diagram quality is bounded by `update-codemap`'s `## Class graph` extraction — extends/implements/fields are parsed from source-language declarations (per-language extractor). Generics are stripped to the head identifier for relation matching. Methods are pulled from `exports:` only when a file contains exactly one class, so multi-class files render bodies without methods.
 - Vault output: one index note + N module notes per project when `split-per-module: true`; one file when `false`. In-repo artifact is always single-file.
+- Vault output also writes `<project>-codemap.canvas`: the module map as an Obsidian canvas, one card per module (role, file count, link to its note) in its layer's group, entry yellow, hub cyan, cycle red, edges labeled with import counts. Layers wrap at 6 cards a row. A re-render keeps cards the user moved or resized (a card whose module changed layer goes back to the new layer) and anything they added; only `layer-*`, `mod-*` and `e-*` ids are rewritten, and an unreadable canvas is left alone. The index note links to it.
 - Fan-out caps (`l2-file-cap`, `l2-edge-cap`, `class-method-cap`, and the fixed 20 class diagrams per module, 40 types per diagram, 300 listed files per module) are guards. If a module routinely exceeds them, the module is probably too large — that is a finding for `/review`, not a `visualise-codemap` bug.
-- No incremental render. Always full rewrite of both artifacts.
+- No incremental render. Always full rewrite of both artifacts (the canvas keeps the user's layout, above).
 
 ## Relationship to other skills
 

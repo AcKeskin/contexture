@@ -87,6 +87,8 @@ cd mcps/unity/server
 npm run smoke:v2        # round-trips tools across all domains against the open Editor
 ```
 
+What the tool list costs per request (every request carries it, unless tool search defers MCP tools). Editor open, run from the repo root: `node scripts/mcp-tool-cost.js -- node mcps/unity/server/build/index.js`. Inside a session, `/context` shows the same per tool; this script runs without one.
+
 ## Layout
 
 | Path | What |

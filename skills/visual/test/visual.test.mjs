@@ -2,15 +2,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, readdirSync, copyFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import {
-  readContract, readTokens, tokenDrift, normValue, regionDiff, styleFindings, groupFindings, contrast, matchScore,
-  criticStates, criticInput, verdictProblems, record, rollback, rate, agreement, staleCaptures, visualStatus,
+  readContract, readTokens, tokenDrift, normValue, regionDiff, styleFindings, groupFindings, contrast, contrastFix, hexToOklch, matchScore,
+  criticStates, criticInput, verdictProblems, record, rollback, rate, agreement, staleCaptures, visualStatus, loadImageLibs,
 } from '../visual.mjs';
+
+await loadImageLibs();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(HERE, '..', 'visual.mjs');
@@ -202,6 +204,44 @@ test('style checks flag off-contract color, low contrast and overflow', () => {
   assert.ok(checks.includes('.hint horizontal overflow'));
   assert.ok(!checks.some((c) => c.startsWith('.title')), 'on-contract element has no findings');
   assert.ok(contrast('#ffffff', '#000000') > 20);
+});
+
+test('a contrast finding carries the nearest passing token and a lightness-only shift', () => {
+  const tokens = { 'ink-muted': '#8a8a8a', 'ink': '#3b3b3b', 'accent': '#0057b8', 'paper': '#ffffff' };
+  const f = styleFindings([{ state: 's', selector: '.hint', color: '#999999', background: '#ffffff', fontSize: '14px' }], tokens, 't')
+    .find((x) => x.check === 'contrast below WCAG AA');
+  assert.equal(f.fix.token.name, 'ink', 'closest token that passes, not just any dark one');
+  assert.ok(f.fix.token.ratio >= 4.5);
+  assert.equal(f.fix.shift.value, '#767676', 'a gray stays gray');
+  assert.ok(f.fix.shift.ratio >= 4.5 && f.fix.shift.ratio < 4.7, 'smallest step that passes');
+  assert.equal(groupFindings([f])[0].fix, f.fix);
+});
+
+test('the lightness shift keeps hue, goes lighter on dark backgrounds, and says when nothing passes', () => {
+  const amber = hexToOklch('#e0b000');
+  const { shift } = contrastFix('#e0b000', '#ffffff', 4.5);
+  const fixed = hexToOklch(shift.value);
+  assert.ok(Math.abs(fixed.h - amber.h) < 3, `hue kept (${amber.h.toFixed(1)} vs ${fixed.h.toFixed(1)})`);
+  assert.ok(fixed.l < amber.l);
+  const onDark = contrastFix('#7c3aed', '#1a1a2e', 4.5).shift;
+  assert.ok(hexToOklch(onDark.value).l > hexToOklch('#7c3aed').l && onDark.ratio >= 4.5);
+  assert.equal(contrastFix('#777777', '#777777', 21).shift, null, 'no lightness reaches 21:1 on mid gray');
+});
+
+test('contrast CLI exits 1 below AA with a fix, 0 when it passes', () => {
+  const low = spawnSync(process.execPath, [SCRIPT, 'contrast', '#999', '#fff'], { encoding: 'utf8' });
+  assert.equal(low.status, 1);
+  assert.equal(JSON.parse(low.stdout).fix.shift.value, '#767676');
+  const large = spawnSync(process.execPath, [SCRIPT, 'contrast', '#888888', '#ffffff', '--large'], { encoding: 'utf8' });
+  assert.equal(large.status, 0, '3.5:1 passes for large text');
+});
+
+test('contrast runs without pngjs or pixelmatch installed', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'visual-nodeps-'));
+  for (const f of ['visual.mjs', 'contract-defaults.json']) copyFileSync(join(HERE, '..', f), join(dir, f));
+  const r = spawnSync(process.execPath, [join(dir, 'visual.mjs'), 'contrast', '#767676', '#ffffff'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(JSON.parse(r.stdout).pass, true);
 });
 
 test('style findings group by cause and rank by effect', () => {

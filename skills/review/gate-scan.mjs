@@ -14,9 +14,15 @@
 //   LISTED <path> +<added> -<removed>
 //   AGENT <path> +<added> -<removed>
 //   GENERATED <path>
+//   ATTENTION <path> | <why>        files the project marks for a human (see below)
+//
+// --attention <file> (default .claude/review-attention.md when it exists) lists paths
+// the project wants a human to look at whatever the findings, one per line:
+//   - `snapshot.sh` — publishes the public plugin
+//   - `hooks/**` — runs on every tool call
 // Exit 0 on success, 2 on bad usage or an unreadable diff.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const TEST_PATH = /(^|\/)(tests?|__tests__|testdata)\/|(^|\/)test_[^/]+\.(py|gd)$|_test\.(go|py|rs|gd|exs|rb)$|\.(test|spec)\.[cm]?[jt]sx?$|_spec\.rb$|Tests?\.(cs|java|kt|swift)$/;
 const CI_PATH = /(^|\/)(\.github\/workflows\/|\.circleci\/|\.husky\/)|(^|\/)(\.gitlab-ci\.yml|azure-pipelines\.ya?ml|Jenkinsfile|\.pre-commit-config\.yaml)$/;
@@ -62,6 +68,9 @@ const BLANK_RUN = 30;
 const COMPILED_PATH = /\.py[co]$|(^|\/)__pycache__\//;
 const AGENT_DIR = /(^|\/)(skills|plugins|hooks|agents|commands|mcps?|\.claude|\.claude-plugin)\//;
 const TEST_DECL = /^\s*(it|test|describe)\s*\(|^\s*def\s+test_|^\s*func\s+(Test\w+|test_\w+)\s*\(|^\s*\[(Test|Fact|Theory|TestMethod)\b|^\s*@Test\b|^\s*#\[test\]|^\s*fn\s+test_/;
+const ASSERT_LINE = /\bexpect\s*\(|\bassert(_\w+)?!?\s*[(\s]|\bassert[A-Z]\w*\(|\bAssert\.\w+\(|\bt\.(Error|Fatal)f?\(|\.should\b/;
+// A commented-out assert checks nothing.
+const isAssert = (l) => ASSERT_LINE.test(l.text) && !/^\s*(\/\/|\/?\*|#)/.test(l.text);
 const LOOSER_UP = /\b(timeout|timeout_?ms|retries|retry|max_?retries|tolerance|epsilon|delta|jitter|max_?diff|maxDiff|rtol|atol|slow)\b/i;
 const LOOSER_DOWN = /\b(threshold|min_?score|minimum|min|coverage|required|fail_under|branches|lines|functions|statements|min_?coverage)\b/i;
 const EXACT_ASSERT = /\.toBe\(|\.toEqual\(|\.toStrictEqual\(|assertEqual\(|assert_eq!|Assert\.(AreEqual|Equal)\(|assert_eq\(|assert\s+\w[\w.]*\s*==/;
@@ -86,7 +95,7 @@ export function parseDiff(text) {
   let cur = null;
   let newLine = 0;
   let hunk = null;
-  for (const raw of text.split('\n')) {
+  for (const raw of text.split(/\r?\n/)) {
     if (raw.startsWith('diff --git ')) {
       const m = raw.match(/ b\/(.+)$/);
       cur = { path: m ? m[1] : '?', hunks: [], added: 0, removed: 0 };
@@ -98,6 +107,8 @@ export function parseDiff(text) {
       cur.deleted = true;
     } else if (raw.startsWith('new file mode')) {
       cur.created = true;
+    } else if (raw.startsWith('rename from ')) {
+      cur.from = raw.slice(12);
     } else if (!hunk && raw.startsWith('+++ ')) {
       // Only before the first hunk: inside one, "+++ x" is an added line "++ x".
       const p = raw.slice(4).replace(/^b\//, '').replace(/\t$/, '');
@@ -151,7 +162,11 @@ export function scan(text) {
         }
       }
     }
+    if (kind === 'test' && f.deleted) tag('test-file-deleted', { line: 1, text: `-${f.removed} lines` });
     if (kind === 'snapshot' && !anyTestChanged) tag('snapshot-without-test', { line: f.hunks[0]?.start ?? 1, text: `+${f.added} -${f.removed}` });
+    // Asserts are counted per file, so one moved between hunks is not removed.
+    const assertsGone = [];
+    let assertsAdded = 0;
     for (const h of f.hunks) {
       for (const l of h.add) {
         for (const [t, re, where] of ADDED) {
@@ -161,8 +176,12 @@ export function scan(text) {
           if (re.test(l.text)) tag(t, l);
         }
       }
-      if (kind === 'test') {
-        for (const l of h.del) if (TEST_DECL.test(l.text)) tag('test-removed', l);
+      if (kind === 'test' && !f.deleted) {
+        const removed = h.del.filter((l) => TEST_DECL.test(l.text));
+        for (const l of removed) tag('test-removed', l);
+        // Asserts in a hunk that dropped its test go with that test.
+        if (!removed.length) assertsGone.push(...h.del.filter(isAssert));
+        assertsAdded += h.add.filter(isAssert).length;
       }
       if (gatePath || kind === 'product') {
         // A numeric gate moved in the loosening direction, or an exact assertion became a bound.
@@ -184,8 +203,42 @@ export function scan(text) {
         }
       }
     }
+    // Fewer asserts than before in a file that kept its tests: the check got thinner.
+    if (assertsGone.length > assertsAdded) tag('assert-removed', assertsGone[0]);
   }
   return { tags, listed, generated, agent };
+}
+
+// `**` any depth, `*` and `?` within one folder; a trailing `/` means everything under it.
+function globToRegExp(glob) {
+  const g = glob.endsWith('/') ? `${glob}**` : glob;
+  const body = g.split(/(\*\*\/?|\*|\?)/).map((part) => {
+    if (part === '**' || part === '**/') return '(?:.*/)?' + (part === '**' ? '.*' : '');
+    if (part === '*') return '[^/]*';
+    if (part === '?') return '[^/]';
+    return part.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+  return new RegExp(`^${body}$`);
+}
+
+/** Lines "- `glob` — why" ("-", ":" or no separator before the why). Others are ignored. */
+export function parseAttention(text) {
+  const rules = [];
+  for (const line of String(text).split(/\r?\n/)) {
+    const m = line.match(/^\s*[-*]\s+`([^`]+)`\s*(?:[—–:-]\s*)?(.*)$/);
+    if (m) rules.push({ glob: m[1], re: globToRegExp(m[1]), why: (m[2] ?? '').trim() });
+  }
+  return rules;
+}
+
+/** Changed paths that match an attention rule, first rule wins. */
+export function matchAttention(paths, rules) {
+  const out = [];
+  for (const path of paths) {
+    const rule = rules.find((r) => r.re.test(path));
+    if (rule) out.push({ path, why: rule.why || `matches ${rule.glob}` });
+  }
+  return out;
 }
 
 function main() {
@@ -193,11 +246,11 @@ function main() {
   let text;
   try {
     if (args[0] === '--git' && args[1]) {
-      text = execFileSync('git', ['diff', `${args[1]}...HEAD`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+      text = execFileSync('git', ['diff', '-M', `${args[1]}...HEAD`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     } else if (args[0] === '--file' && args[1]) {
       text = readFileSync(args[1], 'utf8');
     } else {
-      console.error('usage: node gate-scan.mjs --git <ref> | --file <diff>');
+      console.error('usage: node gate-scan.mjs --git <ref> | --file <diff> [--attention <file>]');
       process.exit(2);
     }
   } catch (err) {
@@ -205,12 +258,18 @@ function main() {
     process.exit(2);
   }
   const { tags, listed, generated, agent } = scan(text);
+  const ai = args.indexOf('--attention');
+  const attentionFile = ai >= 0 ? args[ai + 1] : '.claude/review-attention.md';
+  const attention = attentionFile && existsSync(attentionFile)
+    ? matchAttention(parseDiff(text).flatMap((f) => (f.from ? [f.path, f.from] : [f.path])), parseAttention(readFileSync(attentionFile, 'utf8')))
+    : [];
   console.log(`GATE_SUMMARY: listed=${listed.reduce((n, f) => n + f.hunks.length, 0)} tagged=${tags.length} generated=${generated.length} agent=${agent.length}`);
   for (const t of tags.slice(0, 200)) console.log(`TAG ${t.tag} ${t.path}:${t.line} | ${t.text}`);
   if (tags.length > 200) console.log(`TAG_TRUNCATED: ${tags.length - 200} more`);
   for (const f of listed) console.log(`LISTED ${f.path} +${f.added} -${f.removed}`);
   for (const f of agent) console.log(`AGENT ${f.path} +${f.added} -${f.removed}`);
   for (const g of generated) console.log(`GENERATED ${g}`);
+  for (const a of attention) console.log(`ATTENTION ${a.path} | ${a.why}`);
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('gate-scan.mjs')) main();

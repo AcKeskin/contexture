@@ -117,6 +117,7 @@ If the committed recap has a non-empty `Learned` section:
 - For each `Learned` item, ask whether to promote it to a rule-tier memory.
 - Present the three options per item: *promote (invoke capture with this item as candidate content)*, *skip*, *skip all remaining*.
 - On *promote*, invoke [`skills/capture/SKILL.md`](../capture/SKILL.md) programmatically with the item text. Capture classifies kind / scope / relevance, drafts the memory, and user confirms per capture's own flow.
+- Before asking, check up to 5 items in one run of capture's lesson gate ([lesson-gate.md](../capture/lesson-gate.md)). Offer only the ones it does not block, and say why the rest were dropped.
 - Track accepted / skipped counts; report after the pass.
 
 Promotion is opt-in per item. Do not batch without asking — the collaborator principle extends here.

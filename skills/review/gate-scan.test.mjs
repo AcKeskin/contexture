@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scan } from './gate-scan.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { matchAttention, parseAttention, scan } from './gate-scan.mjs';
 
 const diff = (path, hunk) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,4 +1,4 @@\n${hunk}\n`;
 const tagsOf = (text) => scan(text).tags.map((t) => t.tag);
@@ -146,4 +151,98 @@ test('ordinary skill prose about models, warnings and tables is not agent-tagged
     '+The registry of rules lives in `rules/`.',
   ].join('\n'));
   assert.deepEqual(scan(d).tags, []);
+});
+
+test('a deleted test file is one tag, not one per test', () => {
+  const d = 'diff --git a/tests/test_pay.py b/tests/test_pay.py\ndeleted file mode 100644\n--- a/tests/test_pay.py\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-def test_a():\n-    assert pay(1) == 1\n-def test_b():\n';
+  assert.deepEqual(tagsOf(d), ['test-file-deleted']);
+});
+
+test('fewer asserts in a kept test is assert-removed, a swapped one is not', () => {
+  assert.deepEqual(tagsOf(diff('src/cart.test.ts', "   expect(total).toBe(3);\n-  expect(tax).toBe(1);\n-  expect(fee).toBe(0);")), ['assert-removed']);
+  assert.deepEqual(tagsOf(diff('tests/test_cart.py', '-    assert total == 3\n+    assert total == 4')), []);
+  assert.deepEqual(tagsOf(diff('cart_test.go', '-\tif got != 3 { t.Errorf("got %d", got) }')), ['assert-removed']);
+});
+
+// --- per-file asserts, comments, CRLF, renames ---
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'gate-scan.mjs');
+
+test('an assert moved between hunks of one file is not assert-removed', () => {
+  const d = 'diff --git a/src/cart.test.ts b/src/cart.test.ts\n--- a/src/cart.test.ts\n+++ b/src/cart.test.ts\n@@ -1,2 +1,1 @@\n   const t = 3;\n-  expect(tax).toBe(1);\n@@ -20,1 +19,2 @@\n   const u = 4;\n+  expect(tax).toBe(1);\n';
+  assert.deepEqual(tagsOf(d), []);
+});
+
+test('asserts in comment lines are not counted', () => {
+  assert.deepEqual(tagsOf(diff('src/cart.test.ts', '   expect(total).toBe(3);\n-  // expect(tax).toBe(1);')), []);
+  assert.deepEqual(tagsOf(diff('tests/test_cart.py', '-    assert tax == 1\n+    # assert tax == 1')), ['assert-removed']);
+});
+
+test('a CRLF diff file is parsed', () => {
+  const d = 'diff --git a/tests/test_pay.py b/tests/test_pay.py\r\ndeleted file mode 100644\r\n--- a/tests/test_pay.py\r\n+++ /dev/null\r\n@@ -1,2 +0,0 @@\r\n-def test_a():\r\n-    assert pay(1) == 1\r\n';
+  assert.deepEqual(scan(d).tags.map((t) => `${t.tag} ${t.path}`), ['test-file-deleted tests/test_pay.py']);
+});
+
+test('--git reads a renamed test file as a rename, not a delete', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-scan-'));
+  const git = (...a) => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+  git('init', '-q');
+  git('config', 'user.email', 't@t');
+  git('config', 'user.name', 't');
+  git('config', 'diff.renames', 'false');
+  mkdirSync(join(dir, 'tests'));
+  writeFileSync(join(dir, 'tests', 'test_a.py'), 'def test_a():\n    assert 1 == 1\n');
+  git('add', '.');
+  git('commit', '-qm', 'a');
+  git('mv', 'tests/test_a.py', 'tests/test_b.py');
+  git('commit', '-qm', 'b');
+  const out = execFileSync(process.execPath, [SCRIPT, '--git', 'HEAD~1'], { cwd: dir, encoding: 'utf8' });
+  assert.doesNotMatch(out, /test-file-deleted/);
+  assert.match(out, /tagged=0/);
+});
+
+test('attention rules: globs, reasons, CRLF, other lines ignored', () => {
+  const rules = parseAttention('# Attention\r\n- `snapshot.sh` — publishes the plugin\r\n- `hooks/**` — every tool call\n* `skills/*/SKILL.md`: skill text\n- `bootstrap/`\nprose with `code`\n');
+  assert.deepEqual(rules.map((r) => r.glob), ['snapshot.sh', 'hooks/**', 'skills/*/SKILL.md', 'bootstrap/']);
+  const hits = matchAttention(['snapshot.sh', 'x/snapshot.sh', 'hooks/lib/a.js', 'skills/review/SKILL.md', 'skills/review/a/SKILL.md', 'bootstrap/lib/b.js', 'README.md'], rules);
+  assert.deepEqual(hits, [
+    { path: 'snapshot.sh', why: 'publishes the plugin' },
+    { path: 'hooks/lib/a.js', why: 'every tool call' },
+    { path: 'skills/review/SKILL.md', why: 'skill text' },
+    { path: 'bootstrap/lib/b.js', why: 'matches bootstrap/' },
+  ]);
+});
+
+test('CLI prints ATTENTION from the project file, and nothing without one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-scan-'));
+  const script = fileURLToPath(new URL('./gate-scan.mjs', import.meta.url));
+  try {
+    writeFileSync(join(dir, 'pr.diff'), diff('hooks/hooks.json', '+{}') + diff('src/a.js', '+x'));
+    const run = () => execFileSync(process.execPath, [script, '--file', 'pr.diff'], { cwd: dir }).toString();
+    assert.doesNotMatch(run(), /ATTENTION/);
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'review-attention.md'), '- `hooks/**` — runs on every tool call\n');
+    assert.match(run(), /^ATTENTION hooks\/hooks\.json \| runs on every tool call$/m);
+    assert.doesNotMatch(run(), /ATTENTION src/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('attention line without a separator still counts', () => {
+  const rules = parseAttention('- `hooks/**` runs on every tool call\n');
+  assert.deepEqual(rules.map((r) => [r.glob, r.why]), [['hooks/**', 'runs on every tool call']]);
+});
+
+test('CLI matches the old path of a rename out of a watched path', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-scan-'));
+  const script = fileURLToPath(new URL('./gate-scan.mjs', import.meta.url));
+  try {
+    writeFileSync(join(dir, 'pr.diff'), 'diff --git a/hooks/a.js b/lib/a.js\nsimilarity index 100%\nrename from hooks/a.js\nrename to lib/a.js\n');
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'review-attention.md'), '- `hooks/**` — runs on every tool call\n');
+    const out = execFileSync(process.execPath, [script, '--file', 'pr.diff'], { cwd: dir }).toString();
+    assert.match(out, /^ATTENTION hooks\/a\.js \| runs on every tool call$/m);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

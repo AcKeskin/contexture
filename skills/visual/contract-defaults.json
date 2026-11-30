@@ -27,6 +27,7 @@
     { "id": "fake-liveness", "tell": "Pulsing dots or typing cursors that are not tied to a live process." },
     { "id": "alarm-colors", "tell": "Normal states (off, idle, stopped by the user) shown in error red, or meaning carried by color alone." },
     { "id": "buzzword-copy", "tell": "Copy like streamline, empower, supercharge, seamless, or \"X. No Y.\" punchlines." },
+    { "id": "invented-stats", "tell": "Numbers with no source in copy (trusted by 10,000+ teams, 10x faster, 99.99% uptime), or placeholder names (Lorem ipsum, Acme, John Doe) left in shipped UI." },
     { "id": "happy-path-only", "tell": "No empty, loading, error or long-text handling: blank areas, empty axes, text cut off." },
     { "id": "gradient-buttons", "tell": "Buttons filled with a gradient or given a colored glow." },
     { "id": "heavy-shadows", "tell": "Large, dark, blurry shadows that make flat UI float." },

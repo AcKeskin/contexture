@@ -21,16 +21,22 @@
 //   agreement <repo>                                  rated, agreed, rate
 //   status <repo>                                     what the cycle status page shows, as JSON
 //   match <reference.png> <capture.png> --out <dir> [--level structure|faithful|exact]   score a rebuild against a reference; exit 1 until it passes
+//   contrast <fg> <bg> [--large] [--tokens <file>]   ratio, and the nearest passing token and lightness shift; exit 1 below AA
 
 import { existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, copyFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, dirname, resolve, relative, basename, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import pngjs from 'pngjs';
-import pixelmatch from 'pixelmatch';
 
-const { PNG } = pngjs;
+// pngjs and pixelmatch load only for the image commands, so `contrast` and the rest run before `npm ci`.
+let PNG;
+let pixelmatch;
+export async function loadImageLibs() {
+  PNG ??= (await import('pngjs')).default.PNG;
+  pixelmatch ??= (await import('pixelmatch')).default;
+}
+
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DEFAULTS = JSON.parse(readFileSync(join(HERE, 'contract-defaults.json'), 'utf8'));
 const CAPTURE_TIMEOUT_MS = 10 * 60 * 1000;
@@ -426,6 +432,96 @@ export function contrast(fg, bg) {
 
 const isHex = (v) => /^#[0-9a-f]{6}$/.test(v);
 
+// OKLCH (Björn Ottosson's OKLab in polar form). Changing only L keeps the hue and chroma the eye sees,
+// which HSL lightness does not: an HSL-darkened yellow turns olive.
+const toLinear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+const toGamma = (c) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+
+export function hexToOklch(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => toLinear(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+  const A = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+  const B = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+  return { l: L, c: Math.hypot(A, B), h: ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360 };
+}
+
+function oklchToRgb({ l: L, c, h }) {
+  // Grays have no hue; the rounded matrices would tint them by a unit.
+  if (c < 1e-4) return [L ** 3, L ** 3, L ** 3];
+  const A = c * Math.cos((h * Math.PI) / 180);
+  const B = c * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3;
+  const m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3;
+  const s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+/** OKLCH to #rrggbb. Out-of-gamut colors lose chroma, never hue or lightness. */
+export function oklchToHex({ l, c, h }) {
+  let lo = 0;
+  let hi = c;
+  let rgb = oklchToRgb({ l, c, h });
+  if (rgb.some((v) => v < -1e-4 || v > 1 + 1e-4)) {
+    for (let i = 0; i < 24; i += 1) {
+      const mid = (lo + hi) / 2;
+      const inGamut = oklchToRgb({ l, c: mid, h }).every((v) => v >= -1e-4 && v <= 1 + 1e-4);
+      if (inGamut) lo = mid; else hi = mid;
+    }
+    rgb = oklchToRgb({ l, c: lo, h });
+  }
+  return `#${rgb.map((v) => Math.round(toGamma(Math.min(1, Math.max(0, v))) * 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// Hue and chroma count double: muted gray text should become darker gray, not the accent blue.
+const oklabDistance = (x, y) => {
+  const [a, b] = [x, y].map((o) => [o.l, 2 * o.c * Math.cos((o.h * Math.PI) / 180), 2 * o.c * Math.sin((o.h * Math.PI) / 180)]);
+  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+};
+
+/**
+ * How to make `fg` on `bg` reach `target`. Either result can be null.
+ * `token`: the contract color closest to fg that passes (OKLab distance, hue and chroma weighted
+ * double), so the fix stays inside the palette.
+ * `shift`: fg with only its OKLCH lightness moved, by the smallest step that passes (away from
+ * the background first).
+ */
+export function contrastFix(fg, bg, target, tokens = {}) {
+  const want = hexToOklch(fg);
+  let token = null;
+  for (const [name, value] of Object.entries(tokens)) {
+    if (!isHex(value) || value === fg) continue;
+    const ratio = contrast(value, bg);
+    if (ratio < target) continue;
+    const distance = oklabDistance(want, hexToOklch(value));
+    if (!token || distance < token.distance) token = { name, value, ratio: Number(ratio.toFixed(2)), distance };
+  }
+  if (token) delete token.distance;
+  const bgL = hexToOklch(bg).l;
+  const directions = bgL > want.l ? [-1, 1] : [1, -1];
+  let shift = null;
+  for (const dir of directions) {
+    const end = dir < 0 ? 0 : 1;
+    if (contrast(oklchToHex({ ...want, l: end }), bg) < target) continue;
+    let near = want.l;
+    let far = end;
+    for (let i = 0; i < 30; i += 1) {
+      const mid = (near + far) / 2;
+      if (contrast(oklchToHex({ ...want, l: mid }), bg) >= target) far = mid; else near = mid;
+    }
+    const value = oklchToHex({ ...want, l: far });
+    shift = { value, ratio: Number(contrast(value, bg).toFixed(2)), lightness: `${want.l.toFixed(3)} -> ${far.toFixed(3)}` };
+    break;
+  }
+  return { token, shift };
+}
+
 /** Findings from a computed-style dump: [{ state, selector, check, value, line }]. */
 export function styleFindings(dump, tokens, source) {
   const colors = new Set(Object.values(tokens).filter(isHex));
@@ -443,7 +539,8 @@ export function styleFindings(dump, tokens, source) {
     if (isHex(color) && isHex(bg)) {
       const ratio = contrast(color, bg);
       const large = parseFloat(fs) >= 24;
-      if (ratio < (large ? 3 : 4.5)) out.push({ state: el.state, selector: el.selector, check: 'contrast below WCAG AA', value: ratio.toFixed(2), pair: `${color} on ${bg}`, line: 'WCAG 2 AA' });
+      const target = large ? 3 : 4.5;
+      if (ratio < target) out.push({ state: el.state, selector: el.selector, check: 'contrast below WCAG AA', value: ratio.toFixed(2), pair: `${color} on ${bg}`, line: 'WCAG 2 AA', fix: contrastFix(color, bg, target, tokens) });
     }
     if (Number(el.scrollWidth) > Number(el.clientWidth) + 1) out.push({ state: el.state, selector: el.selector, check: 'horizontal overflow', value: `${el.scrollWidth} > ${el.clientWidth}`, line: 'layout: no horizontal overflow' });
   }
@@ -464,7 +561,7 @@ export function groupFindings(findings) {
   const groups = new Map();
   for (const f of findings) {
     const key = `${f.state}|${f.check}|${f.pair || f.value}`;
-    if (!groups.has(key)) groups.set(key, { state: f.state, check: f.check, value: f.pair ? `${f.pair} (${f.value}:1)` : f.value, line: f.line, selectors: [] });
+    if (!groups.has(key)) groups.set(key, { state: f.state, check: f.check, value: f.pair ? `${f.pair} (${f.value}:1)` : f.value, line: f.line, selectors: [], ...(f.fix ? { fix: f.fix } : {}) });
     if (f.selector && !groups.get(key).selectors.includes(f.selector)) groups.get(key).selectors.push(f.selector);
   }
   const out = [...groups.values()].map((g) => {
@@ -644,16 +741,27 @@ function positional(args) {
   return out;
 }
 
-function main(argv) {
+async function main(argv) {
   const [cmd, ...rest] = argv;
   const pos = positional(rest);
   const repo = pos[0] ? resolve(pos[0]) : process.cwd();
   try {
     switch (cmd) {
       case 'match': {
+        await loadImageLibs();
         const r = matchScore(resolve(pos[0]), resolve(pos[1]), flag(rest, '--out') ? resolve(flag(rest, '--out')) : null, flag(rest, '--level') || 'faithful');
         console.log(JSON.stringify(r, null, 2));
         if (!r.pass) process.exit(1);
+        return;
+      }
+      case 'contrast': {
+        const [fg, bg] = [pos[0], pos[1]].map((v) => normValue(v || ''));
+        if (!isHex(fg) || !isHex(bg)) throw new Error('usage: visual.mjs contrast <#fg> <#bg> [--large] [--tokens <file>]');
+        const target = rest.includes('--large') ? 3 : 4.5;
+        const ratio = Number(contrast(fg, bg).toFixed(2));
+        const tokens = flag(rest, '--tokens') ? readTokens(resolve(flag(rest, '--tokens'))) : {};
+        console.log(JSON.stringify({ pair: `${fg} on ${bg}`, ratio, target, pass: ratio >= target, ...(ratio < target ? { fix: contrastFix(fg, bg, target, tokens) } : {}) }, null, 2));
+        if (ratio < target) process.exit(1);
         return;
       }
       case 'contract': {
@@ -675,6 +783,7 @@ function main(argv) {
         return console.log('all captures are from the current head');
       }
       case 'diff': {
+        await loadImageLibs();
         const [, state, capturePath] = pos;
         const c = readContract(repo);
         const noise = c.states.find((s) => s.id === state)?.noise ?? c.diff?.noise ?? DEFAULT_NOISE;
@@ -689,6 +798,7 @@ function main(argv) {
         return;
       }
       case 'touched': {
+        await loadImageLibs();
         const t = touchedStates(repo, pos[1]);
         if (t.missing.length) {
           console.error(`missing before/after captures: ${t.missing.join(', ')}`);
@@ -716,7 +826,7 @@ function main(argv) {
       case 'agreement': return console.log(JSON.stringify(agreement(repo)));
       case 'status': return console.log(JSON.stringify(visualStatus(repo)));
       default:
-        console.error('usage: visual.mjs <contract|drift|capture|fresh|diff|styles|critic-input|record|approve|rollback|rate|agreement> <repo> [args]');
+        console.error('usage: visual.mjs <contract|drift|capture|fresh|diff|styles|contrast|critic-input|record|approve|rollback|rate|agreement> <repo> [args]');
         process.exit(2);
     }
   } catch (err) {

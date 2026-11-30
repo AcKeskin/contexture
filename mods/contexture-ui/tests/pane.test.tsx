@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import type { AgentInfo, ConfigRow, ToolUseSummary } from 'claude-code'
+import type { AgentInfo, ConfigRow, SessionMessage, ToolUseSummary } from 'claude-code'
 import type { TestBody } from 'claude-code/testing'
 
 import { hunks } from '../hooks/diff'
@@ -43,6 +43,19 @@ const nodeRuns: string[][] = []
 // Other commands that are not git (uname, the map page's opener), oldest first.
 const opens: string[][] = []
 
+// What $.session.messages({ agentId }) answers, by agent: a task, 20 steps, then a read.
+const AGENT_MESSAGES: Record<string, SessionMessage[]> = {
+  a1: [
+    { role: 'user', text: 'find SSE handlers', toolUses: [] },
+    ...Array.from({ length: 20 }, (_, i): SessionMessage => ({ role: 'assistant', text: `step ${i}`, toolUses: [] })),
+    {
+      role: 'assistant',
+      text: 'Found two handlers.',
+      toolUses: [{ tool_use_id: 'u1', tool: 'Read', input: { file_path: '/repo/sse.ts' } }],
+    },
+  ],
+}
+
 // Stands in for the engine: a fake project tree, home and session.
 function engine(
   on: On,
@@ -72,7 +85,11 @@ function engine(
   on('settings.read', () => ({ value: {} }))
   on('session.id', () => ({ value: 's1' }))
   on('env.get', (_, e) => ({ value: e.name === 'HOME' ? '/home/me' : undefined }))
-  on('session.messages', () => ({ value: [{ role: 'assistant', text: answer, toolUses }] }))
+  on('session.messages', (_, e) =>
+    e.agentId === undefined
+      ? { value: [{ role: 'assistant', text: answer, toolUses }] }
+      : { value: AGENT_MESSAGES[e.agentId] ?? { deny: 'no such agent' } },
+  )
   on('command.register', () => ({ value: { command: 'chain' } }))
   on('ui.open', (_, e) => {
     opened.push(e.id)
@@ -935,6 +952,25 @@ test('Agents lists subagents with what they last did; Open views one, Converge f
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't2', reason: 'answer' })
   expect(await ui.find({ key: 'view-a2' })).toBeUndefined()
 
+  // Where there is no main view (the desktop app), Open shows the agent's transcript in the tab.
+  deny = 'no main view here'
+  await ui.press({ key: 'view-a1' })
+  expect(await ui.find({ type: 'Text', text: 'Found two handlers.' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '→ Read sse.ts' })).toBeDefined()
+  expect((await ui.find({ key: 'view-a1' }))?.props?.label).toBe('Hide')
+  // 23 lines, 12 in view: Older scrolls up to the task, Newer back down.
+  expect(await ui.find({ type: 'Text', text: 'lines 12-23 of 23' })).toBeDefined()
+  expect(await ui.find({ key: 'newer-a1' })).toBeUndefined()
+  await ui.press({ key: 'older-a1' })
+  expect(await ui.find({ type: 'Text', text: '› find SSE handlers' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Found two handlers.' })).toBeUndefined()
+  expect(await ui.find({ key: 'older-a1' })).toBeUndefined()
+  await ui.press({ key: 'newer-a1' })
+  expect(await ui.find({ type: 'Text', text: 'Found two handlers.' })).toBeDefined()
+  await ui.press({ key: 'view-a1' })
+  expect(await ui.find({ type: 'Text', text: 'Found two handlers.' })).toBeUndefined()
+  expect(toasts).toEqual(["Can't open that agent: no agent holds the id"])
+
   // After /clear the older agents stay out, even after the next turn.
   await $.classic.SessionStart({ source: 'clear' })
   await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't3', reason: 'answer' })
@@ -1098,4 +1134,37 @@ test('the Rules tab says how to get rules when rule priming recorded no path', a
   expect(await ui.find({ type: 'Text', text: /No contexture hook switches/ })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: /No rule list yet/ })).toBeDefined()
   await ui.unmount()
+})
+
+test('/skill-set drops the set\'s other contexture skills from the next listing; off brings them back', async ($, on) => {
+  engine(on, [], [])
+  on('session.usage', () => ({
+    value: {
+      context: {
+        breakdown: {
+          skills: {
+            totalSkills: 3, includedSkills: 3, tokens: 60,
+            skillFrontmatter: [
+              { name: 'contexture:review', source: 'plugin', pluginName: 'contexture', tokens: 20 },
+              { name: 'contexture:visual', source: 'plugin', pluginName: 'contexture', tokens: 30 },
+              { name: 'dataviz', source: 'plugin', pluginName: 'anthropic', tokens: 10 },
+            ],
+          },
+        },
+      },
+    },
+  }) as never)
+  on('prompt.attachment', (_, e) => ({ text: e.text }))
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  const listing = '- contexture:review: Review code.\n- contexture:visual: UI checks.\n- dataviz: Charts.'
+  const attach = () => $.prompt.attachment({ type: 'skill_listing', text: listing } as never)
+
+  expect((await $.command.run({ ...RUN, command: 'skill-cost' })).text).toContain('~60 tokens on every request, 3 of 3 skills listed')
+  expect((await $.command.run({ ...RUN, command: 'skill-cost' })).text).not.toContain('is on')
+  expect((await $.command.run({ ...RUN, command: 'skill-set', args: 'review' })).text).toMatch(/^Skill set review: 1 contexture skills leave the listing after \/clear \(or the next compaction\)/)
+  expect((await attach()).text).toBe('- contexture:review: Review code.\n- dataviz: Charts.')
+  // The breakdown is unfiltered, so the cost says a set is on.
+  expect((await $.command.run({ ...RUN, command: 'skill-cost' })).text).toContain('Skill set review is on: these numbers are before it leaves out 1 contexture skills.')
+  expect((await $.command.run({ ...RUN, command: 'skill-set', args: 'off' })).text).toContain('after /clear (or the next compaction)')
+  expect((await attach()).text).toBe(listing)
 })

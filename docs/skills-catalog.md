@@ -31,7 +31,7 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 |---|---|---|
 | `prep` | **Auto** | Primes the session with architectural rules relevant to the task — universal + language + domain + project tiers. The rule-prime hook owns the mechanical floor at session start; `prep` runs the deep pass on top. Fires on first substantive task, after `/clear`, and on topic shifts. |
 | `discover` | Manual + callable | Loads relevant stored memories and codemap entries for the current task. Also called by `prep` and `review`. |
-| `capture` | Mostly manual | Captures a memory (lesson / decision / rule / preference / feedback / project fact / reference) via propose-confirm-commit. Auto-*proposes* only on high-stakes signals (reversal of a shipped decision, a correction phrased with finality, a "X broke Z" warning). Never silent-writes. |
+| `capture` | Mostly manual | Captures a memory (lesson / decision / rule / preference / feedback / project fact / reference) via propose-confirm-commit. Auto-*proposes* only on high-stakes signals (reversal of a shipped decision, a correction phrased with finality, a "X broke Z" warning). Never silent-writes. A rule taken from the session must pass the lesson gate first (the user's own words or checked code, never fetched text, never a rule the user rejected before). |
 | `memory-audit` | Manual | Audits the memory tree across ten dimensions for integrity drift and bloat — orphans, duplicates, broken relations, stale references, schema gaps, uncompressed bodies. Read-only by default. |
 | `deliver` | **Library** | Renders retrieved fragments into working context per the deliver format contract. Stateless; called by `discover`, `prep`, `review`. |
 | `recap` | Manual | Writes an episodic session record — what the session was about, investigated, learned, completed, and what's next. Triggers a promotion pass where Learned items can become rule-tier memories. |
@@ -45,6 +45,7 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 | `write-tests` | Manual | Authors a test suite for *existing* code. Detects framework + conventions, proposes a confirmable test plan first, delegates idiomatic authoring to the scope's language-pro agent. Characterization-with-flags: pins current behavior but flags suspicious-as-bug rather than enshrining it. |
 | `test-driven-development` | Manual | The TDD discipline for non-trivial features/bugfixes where regressions matter. Skipped for prototypes, generated code, config-only changes, one-liners — but only with permission. |
 | `systematic-debugging` | Manual | Root-cause-first discipline for any bug or test failure without an obvious one-line fix. Blocks the "try random fixes" failure mode. |
+| `docs-drift` | Manual | Lists doc lines that still name a flag, export or file the code removed or renamed in recent commits, with the commit and a corrected sentence. Run before a release. |
 | `shortcuts` | Manual | Lists every `shortcut:` marker in the project by file. The `mark-shortcuts` rule asks for one at each deliberate cut corner. |
 
 ## Pull requests and git
@@ -63,6 +64,7 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 | `dispatch` | Manual | Fans 2+ genuinely independent tasks (different test files, subsystems, bugs) out to parallel agents. Requires no shared state and no sequential dependency. |
 | `orchestrate` | Manual | Goal-directed orchestration: decomposes one goal into units, places each (shared tree / worktree / serialize), fans out via `dispatch`, keeps them on track, then verifies and converges into one result. |
 | `coordinate` | Manual | Keeps multiple live Claude sessions aligned via a shared file-based board (`.claude/sessions-active.md`, gitignored) — register ownership, see what others own, leave hand-off notes, detect file/slug collisions. No daemon or polling. |
+| `inbox` | Manual | A request queue in `.claude/inbox.md` that any tool (cron, a script, a button) can append to while no session runs. The next session start lists open items and asks which to do. Stable item numbers; `resolve` refuses a closed or wrong item. |
 | `autonomize` | Manual | Owns the single autonomy contract — how hard to push, when to stop, when to ask — that `execute`, `checkpoint`, `orchestrate`, and the rule-prime hook read at their decision points. Settable as a persistent default, per-task, mid-flight, or by a short interview. |
 
 ## Project knowledge extraction
@@ -99,6 +101,7 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 | `wrap` | Manual | Session-terminus driver. One invocation runs the whole closing ceremony in order — coordinate teardown → checkpoint if warranted → recap → close-out → changelog → backlog sweep → progress record — by driving the existing organs rather than reimplementing them. Every canonical write passes accept/edit/reject. |
 | `cycle` | Manual | Unattended dev-cycle loop. One setup conversation (tools, limits, never-touch list, GitHub choice, notifications), then `cycle-loop.mjs` runs cycle after cycle while you are away: audit with online prior art, a slice picked by the script, plan, implement, review/fix, and a draft PR when allowed. Each run keeps a decision trail (`decisions.tsv`, evidence pointers, audited before the PR) and the PR body gets an `## Attention` list from a cold reader. Watch through `/cycle status`, `/cycle watch`, a localhost status page and notifications; jump in by answering cards. |
 | `visual` | Manual | Visual organ for UI projects. `/visual setup` writes one design contract (canonical tokens, references, screen states and their capture commands); `/cycle` then captures what each change touched, runs pixel and style checks, and starts a fresh critic session that approves, asks for a revision, or settles a taste call within the contract. You review its decisions afterwards on the status page, agree or disagree, and roll a baseline back. `/visual break <component>` stress-tests one component on a throwaway page and reports what visibly broke. |
+| `install-check` | Manual | Checks the contexture install and prints a fix per problem: node version, hook scripts load, `hook-config.json` parses, MCP build and npm deps present, a newer release out. Read-only. |
 | `update-changelog` | Manual + callable | Appends one dated line per shipped unit to the canonical `CHANGELOG.md`. Offered by `recap`, `checkpoint`, `execute`, `spec`, `draft-plan`. One line per shipped unit, not per commit. |
 
 ## Library-only

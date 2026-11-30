@@ -16,7 +16,7 @@ Procedure:
 1. Open the pinned spec file (path from the plan's `spec:` frontmatter). Read its `done_criteria:` frontmatter list.
 
 2. For each criterion, assess against the actual implementation. Three verdict shapes — same shape as step verification (3d):
-   - **Command-shaped criterion** ("done when `npm run build` exits 0") — run the command. Verdict: pass / fail.
+   - **Command-shaped criterion** ("done when `npm run build` exits 0") — run the command through `check-run.mjs -- <cmd>`. Verdict: pass / fail. Exit 3 is not a pass: the command hides its own failure (`|| true`, `; exit 0`); run it without that part.
    - **Artifact-shaped criterion** ("done when file X contains function Y") — Read + Grep. Verdict: pass / fail.
    - **User-attested criterion** ("done when the API feels intuitive", "done when output reads naturally") — no automated check. Mark `unsure, user-attested` and surface for user judgment.
 
@@ -29,7 +29,7 @@ Procedure:
    |---|-----------|---------|----------|
    ```
 
-   One row per criterion; verdicts ✓ pass / ✗ fail / ? unsure (user-attested); Evidence = command output or file:line.
+   One row per criterion; verdicts ✓ pass / ✗ fail / ? unsure (user-attested); Evidence = command output or file:line. When `check-run.mjs` prints a `tests:` line with fewer tests run or more skipped than the last run of that command, put it in Evidence with the reason (a test removed on purpose, or a problem). It informs the user; it never fails a criterion.
 
 4. Surface to the user via propose-confirm-commit:
 

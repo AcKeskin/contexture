@@ -40,6 +40,8 @@ contexture/
 │   └── lib/                     # shared hook-io + path utilities
 ├── mods/
 │   └── contexture-ui/           # Claude Code mod: Work pane, now line, status line (separate plugin)
+├── plugins/
+│   └── contexture-career/       # job-search skills: resume, ATS audit, letters, forms, interviews, salary (separate plugin)
 ├── mcps/                        # MCP server projects (standalone, not bootstrapped)
 │   ├── lib/                     # shared TypeScript utilities (fetch, rate-limit, errors)
 │   ├── lib-py/                  # shared Python utilities (fetch, rate-limit, errors)
@@ -87,7 +89,9 @@ Directories are created lazily as proposals require them — no speculative scaf
 | `loop-guard` | UserPromptSubmit + PostToolUse / Bash, Write* + PostToolUseFailure | Advisory (`loopGuard` bundle). Counts edits per file and failed calls in a turn. When the turn is stuck (20+ calls, 4+ edits to one file or 3+ files edited, 6+ failures, a fifth of them the same failure again) it sends one redirect that mirrors the agent's own actions and asks for a different hypothesis; if the next window is stuck too, it asks Claude to tell you that Esc interrupts. Never blocks. Thresholds under `loopGuard` in `~/.claude/hook-config.json`. Not on Cursor |
 | `command-facts` | SessionStart [startup] + PostToolUse / Bash + PostToolUseFailure / Bash | Advisory (`commandFacts` bundle). When a command fails as not found (`not found`, `is not recognized`, `No module named`) and another spelling works within 5 Bash calls (`pytest` → `python -m pytest`, `tsc` → `npx tsc`), records it per project in `~/.claude/command-facts.json`. The plain form working later retires it. Once 3 sessions confirm a fact, the next session start asks Claude to use it and to offer `/capture` once; it never writes a memory. Sessions needed: `commandFacts.sessions` in `hook-config.json`. Not on Cursor |
 | `prose-lint` | PostToolUse / Write, Edit, MultiEdit | Advisory (`proseLint` bundle). After an edit to user-facing Markdown (README, CHANGELOG, CONTRIBUTING, SECURITY, `docs/`), counts words from section A of the humanize catalogue per 1,000 words and the share of sentences over 30 words, skipping code, tables and links. Reports only above the density bars (8 per 1,000 and 3 hits; a fifth of sentences and 3 of them), once per file per session unless the numbers change. Skips text under 100 words and the model corpus (`.claude/`, `skills/`, rules, memory, plans, `CLAUDE.md`, `AGENTS.md`). Em-dashes are not counted |
+| `inbox-nudge` | SessionStart [startup] | Advisory (`inbox` bundle). When `<project>/.claude/inbox.md` has open items (queued by `/inbox` or any tool while no session ran), lists up to 10 with their numbers and asks Claude to tell the user and start none without their OK. Silent with no file or no open item, and in `claude -p` / SDK runs |
 | `skill-trace` | UserPromptSubmit + PreToolUse / Agent, Task, Skill + PostToolUse + PostToolUseFailure (async) | Opt-in (`skillTrace` bundle, default off). Appends one line per tool call to `<project>/.claude/trace/<session>.jsonl`: tool, start and end time, skill name, agent type, first 200 chars of a Bash command, file path, memory tier. Never prompt text or tool output. The folder ignores itself in git; traces older than 14 days are deleted. Read by `/flow-check` |
+| `tests-fresh` | PostToolUse / Bash, Write, Edit, MultiEdit, NotebookEdit + PostToolUseFailure / Bash + Stop | Opt-in (`testsFresh` bundle, default off). When a turn ends with a code file edited after the last test command (`npm test`, `pytest`, `cargo test`, `go test`, `dotnet test`, `node --test` and the like), asks Claude to run it again or say why not, once per new edit. Quiet until a test command has run in the session; docs and `.claude/` edits don't count. State in `~/.claude/hook-state/`. From itsthecsguy/ratchet (MIT). Not on Cursor (no Stop event) |
 | `statusline.js` | — | *Not a hook — the statusline **renderer**, invoked by the `statusLine` settings key, not by a hook event. See [statusline.md](statusline.md)* |
 | `plugin-gate.js` | — | *Plugin-mode wrapper — `plugin-gate.js <bundle> <script>` runs the script only when that bundle's plugin option is on. Bootstrap installs don't use it* |
 | `lib/hook-io.js` | — | *Shared utility — payload reading, fail-open exit codes, `addContext()` / `advise()` helpers for the `hookSpecificOutput.additionalContext` channel* |
@@ -96,7 +100,7 @@ Directories are created lazily as proposals require them — no speculative scaf
 | `lib/codemap-state.js` | — | *Shared utility — codemap staleness (files changed since it was written) and `## Auto-update` flags* |
 | `lib/memory-root.js` | — | *Shared utility — finds the project-memory tree for a cwd, same match as the project-memory MCP* |
 
-Hooks ship in default-on bundles — `security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, and `proseLint` — plus four **default-off** bundles: `wrapTerminus` and `coordinateAuto` (the opt-in session-terminus + coordinate-autoregister hooks), `editChecks` (runs project-defined commands) and `skillTrace` (writes a tool-call trace for `/flow-check`). Bundles are toggled per machine in `~/.claude/hook-config.json` under `enabled.hookBundles` (set a default-off bundle `true` to opt in). All hooks fail-open (exit 0 = allow, exit 2 = block, JSON stdout `hookSpecificOutput.additionalContext` = advise). See [security-hooks](security-hooks.md) and the automation-model note below.
+Hooks ship in default-on bundles — `security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, and `proseLint` — plus five **default-off** bundles: `wrapTerminus` and `coordinateAuto` (the opt-in session-terminus + coordinate-autoregister hooks), `editChecks` (runs project-defined commands), `skillTrace` (writes a tool-call trace for `/flow-check`) and `testsFresh` (asks for a test run when a turn ends with untested edits). Bundles are toggled per machine in `~/.claude/hook-config.json` under `enabled.hookBundles` (set a default-off bundle `true` to opt in). All hooks fail-open (exit 0 = allow, exit 2 = block, JSON stdout `hookSpecificOutput.additionalContext` = advise). See [security-hooks](security-hooks.md) and the automation-model note below.
 
 #### The automation model — what fires on its own
 
@@ -185,7 +189,7 @@ Each skill has a `SKILL.md` that defines when it fires, what it does, and how it
 | `review` | Reviews local code or a GitHub PR (`--pr`, alias `/pr-review`) from one or more angles — rule drift locally, correctness/design/hygiene/security on a PR, `--angles` for more. Metrics first, one pick or a walk, review page (`--artifact`), Obsidian note with tick-box picks (`--vault`), review pack (`--pack`) |
 | `extract-conventions` | Observes a scope's dominant code conventions and writes a project-tier `conventions.md` that overrides universal defaults for that scope. Hybrid detection — mechanical conventions deterministically (`detect.mjs`), semantic conventions model-judged + confidence-flagged. Per-category propose-confirm gate; language-pro-delegated authoring; conflicts with shipped rules surfaced at confirm. The first organ to auto-populate the project tier |
 | `write-tests` | Authors a quality test suite for existing code to the `test-quality` standard — detects framework + conventions (reusing `extract-conventions` output where present), proposes a confirmable test plan, delegates idiomatic authoring to the language-pro agent. Characterization-with-flags stance (pins current behavior but flags suspicious-as-bug); on a run failure surfaces the test-vs-code discrepancy rather than auto-adjusting |
-| `capture` | Stores memories via propose-confirm-commit with relation tracking and secret redaction |
+| `capture` | Stores memories via propose-confirm-commit with relation tracking and secret redaction. A rule taken from the session first passes `lesson-gate.mjs`: it needs the user's own words (checked against the transcript), their edit, project code or a command run here; rules that copy fetched text or were rejected before are dropped |
 | `recap` | Writes episodic session records; promotes learned items to rule-tier via capture |
 | `discover` | Retrieves relevant memories and codemap entries for the current task by scope/keyword |
 | `deliver` | Renders memory fragments into working context (library-only — not user-invoked) |
@@ -216,6 +220,9 @@ Each skill has a `SKILL.md` that defines when it fires, what it does, and how it
 | `brainstorm` | Shapes a half-formed idea or crystallizes a blurry one (name, one-line description, in/out edges, end-goal) — upstream of `/envision`; writes a light `.claude/ideas/<slug>.md` note |
 | `envision` | Interview-driven top-level project vision — intent, UX walkthrough, use cases tied to modules, 4–8 named modules (role/owns/depends-on/does-not-do), boundaries, relations, cross-cutting concerns, non-goals (≥ 3), mandatory module-map diagram. Versioned under `.claude/visions/<slug>/v<N>.md`. Upstream of `/spec`. Breadth-over-depth — refuses to drift into implementation detail |
 | `systematic-debugging` | Enforces root-cause investigation before fixes (4-phase process) |
+| `install-check` | Checks the install: node 18+, every hook script in `hooks/hooks.json` exists and parses, `hook-config.json` parses, the project-memory MCP build, secrets saved in permission rules (kind and host or variable only), optional npm deps (codemap, visual), and a newer release tag (plugin) or a checkout behind origin (bootstrap). PASS / WARN / FAIL with a fix line; read-only; exit 1 on a FAIL. User-only |
+| `docs-drift` | Lists Markdown lines that still name a CLI flag, export or file path that commits in the window (`--since`, default 14 days) removed or renamed from code, with the commit; skips CHANGELOG. Claude then proposes the corrected sentence per hit. Read-only. User-only |
+| `inbox` | A request queue in `.claude/inbox.md` any tool can append to while no session runs (`inbox.mjs add`); `list`, and `resolve <n> --expect --result` with stable item numbers that refuse a closed or wrong item. The `inbox` hook lists open items at session start |
 | `shortcuts` | Lists `shortcut:` comment markers (from the `mark-shortcuts` rule) by file, so cut corners can be paid down or filed. User-only |
 | `test-driven-development` | Enforces red-green-refactor discipline before implementation |
 | `new-hook` | End-to-end hook scaffolding with recipe selection and settings merge |
@@ -228,7 +235,7 @@ Each skill has a `SKILL.md` that defines when it fires, what it does, and how it
 | `improve-prompt` | Improves any prompt — text/LLM or generative image/video/audio — model-agnostically; interviews to fill real gaps, then returns a rewritten prompt plus rationale (what changed, assumptions, optional per-model notes) |
 | `using-git-worktrees` | Creates isolated worktrees with gitignore safety and baseline test verification |
 | `memory-audit` | Checks memory tree for 9 integrity dimensions (orphans, dupes, schema gaps, stale refs) |
-| `rules` | Manages the architectural-rule overlay across the shipped / company / user / project tiers — list, disable/enable (global/project/session), whole-file or field-patch override, resolve (`where`), sync company repo. Every mutation previews before→after on the effective corpus |
+| `rules` | Manages the architectural-rule overlay across the shipped / company / user / project tiers — list, disable/enable (global/project/session), whole-file or field-patch override, resolve (`where`), sync company repo, and `lint-md` (stale paths, broken links and hook-checkable rules in CLAUDE.md / AGENTS.md). Every mutation previews before→after on the effective corpus |
 
 ### commands/ — Slash-command shims
 
@@ -266,8 +273,11 @@ Each file is a thin entrypoint that delegates to the corresponding skill. One fi
 | `/improve-prompt` | `skills/improve-prompt` |
 | `/update-codemap` | `skills/update-codemap` |
 | `/flow-check` | `skills/flow-check` |
+| `/install-check` | `skills/install-check` |
 | `/visualise-codemap` | `skills/visualise-codemap` |
 | `/shortcuts` | `skills/shortcuts` |
+| `/docs-drift` | `skills/docs-drift` |
+| `/inbox` | `skills/inbox` |
 | `/new-hook` | `skills/new-hook` |
 | `/new-agent` | `skills/new-agent` |
 | `/new-mcp` | `skills/new-mcp` |
@@ -436,7 +446,7 @@ Resolution is a pre-filter owned by `/discover` and runs *before* the existing s
 
 ### settings/ — Settings templates
 
-- `settings.template.json` — full config with the default-on hook bundles (`security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `proseLint`) plus the default-off bundles (`wrapTerminus`, `coordinateAuto`, `editChecks`, `skillTrace`) and event registrations
+- `settings.template.json` — full config with the default-on hook bundles (`security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, `proseLint`) plus the default-off bundles (`wrapTerminus`, `coordinateAuto`, `editChecks`, `skillTrace`, `testsFresh`) and event registrations
 - `settings.local.json.example` — empty placeholder for per-machine overrides (gitignored)
 
 ### docs/ — Internal reference documentation

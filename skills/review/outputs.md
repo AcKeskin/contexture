@@ -34,4 +34,6 @@ iteration_log:
 verdict: <verdict>
 ```
 
+After writing the note, run `node <skill dir>/vault-base.mjs <Vault> "<Vault>/Projects/<ProjectFolder>/Code Reviews"`. It writes `Code Reviews.base` there once (Obsidian Bases: *Needs work*, reviews with open items first; *Stale*, open for 14+ days; *All reviews* by state) and never touches it again, so the user's edits stay. `state` is the PR's state when it was reviewed and nothing updates it when the PR merges: set `state: merged` (or `closed`) in the note then, or *Needs work* and *Stale* keep listing it.
+
 Re-reviews: read [pr-vault-iterations.md](pr-vault-iterations.md) — subfolder promotion, `open / claimed / fixed / wontfix` with verify-before-fixed, iteration bodies via `render-note.mjs --body-only`. Older notes in the previous layout stay as they are. Never commit or push the vault file.

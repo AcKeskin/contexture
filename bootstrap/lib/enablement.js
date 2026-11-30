@@ -12,7 +12,7 @@
 //                           rulePrime, fileHistory, compactSnapshot,
 //                           editChecks, codemapNudge, codemapRefresh,
 //                           subagentRules, loopGuard, commandFacts,
-//                           proseLint, skillTrace : bool }  (each independently toggleable)
+//                           proseLint, skillTrace, testsFresh, inbox : bool }  (each independently toggleable)
 //
 // First-run discipline: if hook-config.json has no `enabled` block, write
 // the solo defaults (everything on, nothing excluded) and continue. The
@@ -47,6 +47,7 @@ const DEFAULT_ENABLED = {
     codemapRefresh: true,
     loopGuard: true,
     commandFacts: true,
+    inbox: true,
     proseLint: true,
     // Runs commands from the project's .claude/edit-checks.json; off until trusted.
     editChecks: false,
@@ -56,6 +57,8 @@ const DEFAULT_ENABLED = {
     coordinateAuto: false,
     // Writes a trace of every tool call into the project for /flow-check; opt in.
     skillTrace: false,
+    // Stops a turn that ends with code edited after the last test run; opt in.
+    testsFresh: false,
   },
 };
 

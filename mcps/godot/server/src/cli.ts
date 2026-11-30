@@ -12,11 +12,13 @@
  *   4. otherwise → GodotBinaryNotFound
  */
 import { spawn, type ChildProcess } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import { activeInstance } from "./registry.js";
 import type { ResponseEnvelope, ErrorCode } from "./envelope.js";
+import { lookup, type ExtensionApi } from "./api-lookup.js";
 
 /** Spawn a process and resolve once it EXITS, capturing stdout/stderr + exit code.
  *  Bounded by a timeout (default 5 min) so a wedged build can never hang the tool —
@@ -449,6 +451,65 @@ async function gdscriptCheck(args: Record<string, unknown>): Promise<ResponseEnv
   });
 }
 
+// ── api_lookup ───────────────────────────────────────────────────────────────
+
+let apiCache: { version: string; api: ExtensionApi } | null = null;
+
+function parseApi(file: string): ExtensionApi | null {
+  try {
+    return JSON.parse(readFileSync(file, "utf8")) as ExtensionApi;
+  } catch {
+    return null;
+  }
+}
+
+/** The engine's API with docs, dumped once per Godot version and kept in the temp dir. */
+async function loadApi(bin: string): Promise<ExtensionApi | string> {
+  const ver = await runToCompletion(bin, ["--version"], { timeoutMs: 30_000 });
+  const version = ver.stdout.trim().split(/\s+/)[0];
+  if (!version) return `godot --version printed nothing. ${ver.stderr.slice(-500)}`;
+  if (apiCache?.version === version) return apiCache.api;
+  const dir = join(tmpdir(), "godot-mcp-api");
+  const file = join(dir, `${version.replace(/[^\w.-]/g, "_")}.json`);
+  let api = existsSync(file) ? parseApi(file) : null;
+  if (!api) {
+    // A cached file that does not parse is left over from a broken dump: dump again.
+    rmSync(file, { force: true });
+    const work = mkdtempSync(join(tmpdir(), "godot-api-"));
+    try {
+      const res = await runToCompletion(bin, ["--headless", "--dump-extension-api-with-docs"], { cwd: work, timeoutMs: 120_000 });
+      const out = join(work, "extension_api.json");
+      const tail = (res.stderr || res.stdout).slice(-1000);
+      if (res.timedOut) return `--dump-extension-api-with-docs timed out after 120 s. ${tail}`;
+      if (res.code !== 0 || !existsSync(out)) return `--dump-extension-api-with-docs failed (exit ${res.code}). ${tail}`;
+      api = parseApi(out);
+      if (!api) return `--dump-extension-api-with-docs wrote a file that is not valid JSON. ${tail}`;
+      mkdirSync(dir, { recursive: true });
+      renameSync(out, file);
+    } finally {
+      rmSync(work, { recursive: true, force: true });
+    }
+  }
+  apiCache = { version, api };
+  return api;
+}
+
+async function apiLookup(args: Record<string, unknown>): Promise<ResponseEnvelope> {
+  const query = typeof args["query"] === "string" ? args["query"].trim() : "";
+  if (!query) return err("InvalidInput", "'query' is required: a class (Node2D), a member (Node2D.position) or a name to search.");
+  const bin = resolveBinary();
+  if (!bin.ok) {
+    return err("GodotBinaryNotFound", "No godot binary resolved. Tried: registry binaryPath, GODOT_BIN env, PATH. Open the editor or set GODOT_BIN.");
+  }
+  try {
+    const api = await loadApi(bin.path);
+    if (typeof api === "string") return err("CliError", api);
+    return ok(lookup(api, query));
+  } catch (e) {
+    return err("CliError", `api_lookup failed: ${(e as Error).message}`);
+  }
+}
+
 /** Dispatch entry for CLI-surface tools. */
 export function runCli(
   name: string,
@@ -465,6 +526,8 @@ export function runCli(
       return dotnetBuild();
     case "gdscript_check":
       return gdscriptCheck(args);
+    case "api_lookup":
+      return apiLookup(args);
     default:
       return Promise.resolve(
         err("ToolNotFound", `No CLI handler named '${name}'.`),

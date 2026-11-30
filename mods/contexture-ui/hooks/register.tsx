@@ -14,6 +14,7 @@ import { setFocusLook } from './focus-look'
 import { nowClear, nowModel, nowTools, registerNowBand, startNowClock } from './now-band'
 import { clearProblems, loadProblems } from './problems-tab'
 import { loadRules } from './rules-tab'
+import { registerSkillCommands, registerSkillSets } from './skill-sets'
 
 // The engine lists each file's state reads from atoms written in that file,
 // so plan-tab.tsx declares this same atom. Change the tag in both when
@@ -90,11 +91,13 @@ export const register: Register = (on, options) => {
   registerChanges(on)
   registerWorkPane(on)
   registerNowBand(on, options.nowLine !== false)
+  registerSkillSets(on)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({ name: 'work-panel', description: 'Show the Work panel: files, changes, problems, plan and agents' })
     await $.command.register({ name: 'chain', description: 'Show where each slug stands in the scope chain' })
+    await registerSkillCommands($)
     const view = await refresh($)
     await startCodemap($)
     await loadRules($).catch(err => $.ui.log(`contexture-ui: Rules tab: ${String(err)}`))

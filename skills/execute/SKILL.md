@@ -115,7 +115,7 @@ Plan drift is cheap to fix; silent scope creep is not.
 
 Run the step's Verification. Three kinds:
 
-- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run the corresponding command. Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command.
+- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run it with `check-run.mjs -- <cmd>` (pipefail; exit 3: `|| true` or the like hid the result). Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command.
 - **Artifact-shaped** (`file X contains function Y`, `export Z is defined`). Use Read + Grep to verify.
 - **User-attested** (`button renders red`, `loading state is smooth`). No automated test. Mark the step as `unverified, user-attested` and ask the user:
 
@@ -125,7 +125,7 @@ Run the step's Verification. Three kinds:
 
   **Never self-attest** a user-attested verification. If you wrote UI code and the verification is "button is red" — that's not yours to call. Ask.
 
-**Audible skip.** If a check is skipped or downgraded because the change cannot affect it (docs-only, types-only, config-only), say so in the step's result line — a silent skip and a passed check look identical in a result trail, and the one-line say-so is what keeps the gate honest.
+**Audible skip.** If a check is skipped or downgraded because the change cannot affect it (docs-only, types-only, config-only), say so in the step's result line: in a result trail a silent skip and a passed check look the same.
 
 **Make the check pass by changing the code it checks.** A verification gate is only worth the work it forces. When a check fails, the fix goes in the thing under test. If a candidate fix instead edits the check itself — disabling or skipping a test, adding a suppression comment or an ignore entry, lowering a severity or a threshold, widening a type or casting past it, loosening an assertion, or excluding the file from the run — that edit **is part of the finding**, not the fix. Stop and report it as the failure it is: say which check was about to be weakened and what it was protecting, then take option 2 or 4. The one legitimate case is a check that is itself wrong, and that is a claim to state out loud and get confirmed, never a change to slip in alongside a fix.
 

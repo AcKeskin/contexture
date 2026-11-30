@@ -1,6 +1,6 @@
 ---
 name: rules
-description: "Manage the architectural-rule overlay: list, disable, enable, edit, sync or locate rules across the shipped, company, user and project tiers. Use on /rules, or when the user asks to override, disable or add a rule, see which rules are active or why one applies, or point at a company rules repo. Mode A only — never auto-fire."
+description: "Manage the architectural-rule overlay: list, disable, enable, edit, sync or locate rules across the shipped, company, user and project tiers, and lint CLAUDE.md for stale paths. Use on /rules, or when the user asks to override, disable or add a rule, see which rules are active or why one applies, or point at a company rules repo. Mode A only — never auto-fire."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
 ---
 
@@ -47,6 +47,11 @@ Remove the key from whichever manifest `disabled:` set holds it (project checked
 
 ### `/rules sync`
 Clone or pull the company repo per the user manifest's `company.repo` + `ref`, into `~/.claude/architectural-rules-company/`. Idempotent. If no `company.repo` is configured, no-op with a clear message — not an error. Pin `ref` to a tag for reproducibility.
+
+### `/rules lint-md [path]`
+Check the project's agent guidance (`CLAUDE.md`, `AGENTS.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`) with `node <skill-dir>/claude-md-lint.mjs [path]`. Read-only.
+1. `STALE`: a backticked path that no longer exists. `LINK`: a relative link to a missing file. Offer the fix (new path, or drop the line) per item; edit only on confirm.
+2. `CHECKABLE`: a rule that names a command, so a hook could enforce it instead of prose. Say if a contexture hook already does (for example `git-config-write-blocker` for `git config`); else offer it as a rule for `.claude/edit-checks.json` or a hook. Never add one unasked.
 
 ## Notes
 

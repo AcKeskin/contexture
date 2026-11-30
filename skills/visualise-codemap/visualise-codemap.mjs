@@ -13,6 +13,7 @@ import process from 'node:process';
 import { buildMapPage } from './map-page.mjs';
 import { readDiff, readSources } from './page-sources.mjs';
 import { readComponents, componentMermaid } from './components.mjs';
+import { buildCanvas, slugify } from './canvas.mjs';
 
 const DEFAULTS = {
   l1EdgeCap: 8,         // top-N outgoing module edges per node before "(+K more)" summary
@@ -628,7 +629,9 @@ function renderStructure(parsed, projectName, skipRegexes) {
 }
 
 // ── L1 Module map ────────────────────────────────────────────────────────────
-function renderModuleMap(parsed, cfg, notes) {
+// The L1 graph both the Mermaid map and the vault canvas draw: visible modules, layers,
+// capped edges, entry, hub and cycle modules.
+function moduleGraph(parsed, cfg) {
   const allModules = new Set(parsed.groups.map((g) => g.name));
   const skipRegexes = cfg.skipPatterns.map(configGlobToRegex);
   const visibleModules = new Set([...allModules].filter((m) => !skipRegexes.some((re) => re.test(m))));
@@ -709,15 +712,6 @@ function renderModuleMap(parsed, cfg, notes) {
     if (rest > 0) overflowSummaries.push({ from, count: rest });
   }
 
-  const lines = [];
-  lines.push('```mermaid');
-  const init = mermaidInit(cfg.renderer);
-  if (init) lines.push(init);
-  lines.push('graph TB'); // top-down: upstream/entry layers at top, leaf utilities at bottom
-  lines.push('  classDef entry fill:#fef3c7,stroke:#d97706,stroke-width:2px');
-  lines.push('  classDef hub fill:#dbeafe,stroke:#2563eb,stroke-width:3px'); // most-depended-on modules
-  lines.push('  classDef overflow fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray: 4 2');
-
   // Hubs: the most-depended-on modules (highest inbound edge weight) — the architecture's
   // load-bearing centres. Compute inbound weight per module, flag the top few as hubs.
   const inboundWeight = new Map();
@@ -735,6 +729,20 @@ function renderModuleMap(parsed, cfg, notes) {
   // Cycle nodes (modules on a detected bidirectional pair) get a red-ish stroke so the
   // cycle reads at a glance, not just in the text list below.
   const cycleNodes = new Set(cyclePairs.flat());
+  return { allModules, visibleModules, entryModules, layered, moduleEdges, renderedEdges, overflowSummaries, cyclePairs, hubModules, cycleNodes };
+}
+
+function renderModuleMap(parsed, cfg, notes) {
+  const { allModules, visibleModules, entryModules, layered, moduleEdges, renderedEdges, overflowSummaries, cyclePairs, hubModules, cycleNodes } = moduleGraph(parsed, cfg);
+  const lines = [];
+  lines.push('```mermaid');
+  const init = mermaidInit(cfg.renderer);
+  if (init) lines.push(init);
+  lines.push('graph TB'); // top-down: upstream/entry layers at top, leaf utilities at bottom
+  lines.push('  classDef entry fill:#fef3c7,stroke:#d97706,stroke-width:2px');
+  lines.push('  classDef hub fill:#dbeafe,stroke:#2563eb,stroke-width:3px'); // most-depended-on modules
+  lines.push('  classDef overflow fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray: 4 2');
+
 
   for (const l of layered) {
     if (!l.modules.length) continue;
@@ -1580,9 +1588,24 @@ function inferProjectFolder(projectName, root, vault) {
   return fallback;
 }
 
-function slugify(s) {
-  const out = s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-  return out || '_root';
+// <Vault>/Projects/<ProjectFolder>/Codemap/<project>-codemap.canvas: the module map as an Obsidian
+// canvas. Keeps what the user moved or added (canvas.mjs). An unreadable canvas is left alone.
+// Returns the vault-relative link target.
+function writeVaultCanvas(args, parsed, cfg, { codemapDir, projectFolder, projectSlug, moduleNotes }) {
+  const canvasPath = path.join(codemapDir, `${projectSlug}-codemap.canvas`);
+  const base = `Projects/${projectFolder}/Codemap`;
+  let prev = null;
+  if (fs.existsSync(canvasPath)) {
+    try { prev = JSON.parse(fs.readFileSync(canvasPath, 'utf8')); } catch (err) {
+      log(args, `WARNING: ${canvasPath} is not valid JSON (${err.message}); left as it is.`);
+      return `${base}/${projectSlug}-codemap.canvas`;
+    }
+  }
+  const info = new Map(parsed.groups.map((g) => [g.name, { role: parsed.moduleInfo.get(g.name)?.role || '', files: g.files.length }]));
+  const link = (m) => (moduleNotes ? (moduleNotes.has(m) ? `${base}/${projectSlug}/${slugify(m)}` : null) : `${base}/${projectSlug}-codemap`);
+  fs.mkdirSync(codemapDir, { recursive: true });
+  fs.writeFileSync(canvasPath, JSON.stringify(buildCanvas(moduleGraph(parsed, cfg), { info, link, prev }), null, 2) + '\n');
+  return `${base}/${projectSlug}-codemap.canvas`;
 }
 
 // Per-module vault layout:
@@ -1604,7 +1627,8 @@ function writeVaultSplit(args, parsed, cfg, single) {
   const overviewBlock = renderOverviewBlock(parsed);
   if (overviewBlock) index += overviewBlock + '\n';
   index += `## Structure\n\n${single.structure}\n\n`;
-  index += `## Module map\n\n${single.moduleMap}\n\n`;
+  const canvas = writeVaultCanvas(args, parsed, cfg, { codemapDir, projectFolder, projectSlug, moduleNotes: new Set(single.moduleSections.map((s) => s.name)) });
+  index += `## Module map\n\nDrag the modules around: [[${canvas}|module map canvas]]\n\n${single.moduleMap}\n\n`;
   const conventionsBlock = renderConventionsBlock(parsed);
   if (conventionsBlock) index += conventionsBlock + '\n';
   const hubsBlock = renderHubsBlock(parsed);
@@ -1632,14 +1656,16 @@ function writeVaultSplit(args, parsed, cfg, single) {
   return { indexPath, projectDir, moduleCount: single.moduleSections.length };
 }
 
-function writeVaultSingle(args, parsed, single) {
+function writeVaultSingle(args, parsed, cfg, single) {
   const today = new Date().toISOString().slice(0, 10);
   const projectFolder = args.projectFolder || inferProjectFolder(parsed.projectName, args.root, args.vault);
   const projectSlug = slugify(parsed.projectName);
-  const vaultPath = path.join(args.vault, 'Projects', projectFolder, 'Codemap', `${projectSlug}-codemap.md`);
+  const codemapDir = path.join(args.vault, 'Projects', projectFolder, 'Codemap');
+  const vaultPath = path.join(codemapDir, `${projectSlug}-codemap.md`);
   const frontmatter = `---\nproject: ${parsed.projectName}\nrepo: ${args.root}\nsource: .claude/codemap.md\nrendered: ${today}\n---\n\n`;
+  const canvas = writeVaultCanvas(args, parsed, cfg, { codemapDir, projectFolder, projectSlug, moduleNotes: null });
   fs.mkdirSync(path.dirname(vaultPath), { recursive: true });
-  fs.writeFileSync(vaultPath, frontmatter + single.body);
+  fs.writeFileSync(vaultPath, frontmatter + `Module map as a canvas: [[${canvas}|module map canvas]]\n\n` + single.body);
   return { vaultPath };
 }
 
@@ -1716,7 +1742,7 @@ function main() {
         const r = writeVaultSplit(args, parsed, cfg, single);
         log(args, `wrote ${r.indexPath} (+ ${r.moduleCount} module notes under ${r.projectDir})`);
       } else {
-        const r = writeVaultSingle(args, parsed, single);
+        const r = writeVaultSingle(args, parsed, cfg, single);
         log(args, `wrote ${r.vaultPath}`);
       }
     } catch (err) {

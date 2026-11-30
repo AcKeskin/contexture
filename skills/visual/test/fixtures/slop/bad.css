@@ -1,0 +1,11 @@
+body { font-family: "Inter", sans-serif; }
+.hero { background: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%); }
+.card { box-shadow: 0 0 40px rgba(139, 92, 246, 0.6); }
+.cta:focus { outline: none; }
+.pop { transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes float { 50% { transform: translateY(-8px); } }
+.callout { border-left: 4px solid #2563eb; }
+.lift { box-shadow: 0 30px 60px rgba(0, 0, 0, 0.5); }
+.bg { background-image: repeating-linear-gradient(0deg, #eee 0 1px, transparent 1px 24px); }
+.glass { backdrop-filter: blur(12px); }
+.glass2 { backdrop-filter: blur(8px); }

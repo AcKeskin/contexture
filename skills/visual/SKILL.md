@@ -49,7 +49,7 @@ Its rules come from a hand-run on a real UI project, where an uninstructed criti
 ## Audit (`/visual audit`)
 
 1. `node <skill-dir>/visual.mjs capture <repo> --out <run>/visual/audit --tree <worktree of origin/base>` for every state.
-2. Diff each capture against its baseline, and run `styles` when a dump exists.
+2. Diff each capture against its baseline, run `styles` when a dump exists, and run `node <skill-dir>/slop.mjs <repo>`: the tells and ui-craft slips that show in code (gradient text, glow, glass, bounce, reflex fonts, emoji icons, made-up stats, removed focus outlines, clickable divs). It needs no contract and respects `tells_off`. For a page a URL can load, run `node <skill-dir>/align.mjs --url <url>`: it lists edges 1-3px off a line other boxes share (in your own Playwright spec: `page.evaluate(probe)` from `align.mjs`, then `align.mjs <boxes.json>`).
 3. Look at the captures against the contract, the references and the tell list, and list gaps under the audit's *Polish* heading: state, region, the contract line, the evidence. **Check every claim against the code first**: a code comment can record that a "defect" is deliberate. A gap the contract does not settle is a taste-call row, not a defect.
 
 ## Verify (`/visual verify <run>`, inside stage 4)
@@ -58,7 +58,7 @@ Inside a `/cycle` run, **the loop** takes the captures, not the stage: after sta
 
 What stage 4 still does:
 1. Leave the run branch's worktree in place and built.
-2. Run `styles` when a dump exists, and write findings to `<run>/visual/findings.json`. `styles` groups findings by likely cause and puts the biggest effect first: when one selector holds all the others in a group, it is the `cause`, so fix it there and the rest follow. Fix from the top. Optionally write `<run>/visual/touched.json` with `regions` (`{ "<state>": "x,y,w,h" }`) for the parts you changed; the loop keeps them.
+2. Run `slop.mjs <repo> --since origin/<base>` on the run's worktree and fix what it finds, or mark the line `slop-ok: <why>` when the contract or brief asked for it. Run `styles` when a dump exists, and write findings to `<run>/visual/findings.json`. `styles` groups findings by likely cause and puts the biggest effect first: when one selector holds all the others in a group, it is the `cause`, so fix it there and the rest follow. Fix from the top. A contrast finding carries `fix`: `token` is the nearest contract color that passes (use it first); `shift` is the same color with only its OKLCH lightness moved, for when no token fits (add it as a token). `visual.mjs contrast <fg> <bg> [--large] [--tokens <file>]` gives the same for one pair, with no contract. Optionally write `<run>/visual/touched.json` with `regions` (`{ "<state>": "x,y,w,h" }`) for the parts you changed; the loop keeps them.
 3. Stop there. **Do not judge your own work.** The loop starts the critic as its own session once stage 4 records its outcome. On a rerun of stage 4 after the critic asked for a revision, read `<run>/visual/verdicts.json` and fix each `needs-revision` first.
 
 ## The critic (`/visual critic <run>`, headless only)

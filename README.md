@@ -23,6 +23,8 @@ Each hook bundle is an on/off option in `/plugin configure contexture@contexture
 
 For a small-context or local model, install `contexture-lite@contexture` instead. It keeps seven skills (prep, discover, deliver, review, capture, recap, systematic-debugging) and costs about 2.5K always-on tokens, against 7.4K for the full plugin. Install one of the two, not both.
 
+For job-search work (resume tailoring, ATS audit, cover letters, application forms, interview prep, salary negotiation), add `contexture-career@contexture`. It is separate so its skills do not load in coding sessions; see [plugins/contexture-career](plugins/contexture-career/README.md).
+
 For a **Work** pane beside the chat, add `contexture-ui@contexture` next to either one. `/work-panel` opens it, with five tabs:
 
 - **Files** (`/codemap`): the codemap as a tree, with git marks, files Claude read or edited, and a Changed only filter.
@@ -76,7 +78,7 @@ Five skills cover most days. The rest are under [What's in it](#whats-in-it).
 
 ## What install changes
 
-**Hooks on by default.** Safety (blocks `rm -rf` on top-level paths, `.env` writes, writes outside the project), git (blocks force-push to main, global git-config edits, hook-skip flags), rule priming, the change-discipline rule for subagents, file-history warnings, a snapshot around compaction, subagent output checks, a `/recap` nudge after `/clear`, and codemap nudges. **Off by default:** edit checks (they run project commands) and the `/wrap` and coordinate nudges. Turn any of them off in `/plugin configure contexture@contexture`, or under `enabled.hookBundles` in `~/.claude/hook-config.json` with bootstrap.
+**Hooks on by default.** Safety (blocks `rm -rf` on top-level paths, `.env` writes, writes outside the project), git (blocks force-push to main, global git-config edits, hook-skip flags), rule priming, the change-discipline rule for subagents, file-history warnings, a snapshot around compaction, subagent output checks, a `/recap` nudge after `/clear`, codemap nudges, and a list of queued `/inbox` requests at session start. **Off by default:** edit checks (they run project commands) and the `/wrap` and coordinate nudges. Turn any of them off in `/plugin configure contexture@contexture`, or under `enabled.hookBundles` in `~/.claude/hook-config.json` with bootstrap.
 
 **Files it writes.** Hooks write `~/.claude/hook-state/` (per-session scratch, removed after 7 days), `~/.claude/session-state.json`, `~/.claude/edit-checks-trusted.json` once you trust a project's checks, and a codemap marker in projects that opt in. Skills write specs, plans, reviews and the codemap under the project's `.claude/`, after you confirm.
 

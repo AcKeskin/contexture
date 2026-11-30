@@ -22,6 +22,144 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-11-30 — New optional contexture-career plugin for job applications; /execute runs checks so a pipe or || true can't fake a pass and shows test counts; review flags deleted tests and removed asserts and always shows files marked for a human; new /install-check, /inbox, /docs-drift and /rules lint-md; /capture checks a rule's evidence; visual gets contrast fixes, a UI-tell code check, starter styles and an align check; Obsidian review base and codemap canvas; skill and MCP token costs; Godot api_lookup; Agents tab Open works in the desktop app.
+
+_67 added, 46 changed, 0 removed._
+
+### Architectural rules
+- changed `architectural-rules/ui-craft/direction.md`
+- changed `architectural-rules/ui-craft/refuse-defaults.md`
+
+### Bootstrap
+- changed `bootstrap/lib/enablement.js`
+
+### Commands
+- added `commands/docs-drift.md`
+- added `commands/inbox.md`
+- added `commands/install-check.md`
+
+### Cross-tool instructions
+- changed `.github/instructions/ui-craft.instructions.md`
+
+### Docs
+- changed `docs/reference.md`
+- changed `docs/skills-catalog.md`
+
+### Hooks
+- added `hooks/inbox-nudge.js`
+- added `hooks/tests-fresh.js`
+- added `hooks/tests/inbox-nudge.test.js`
+- added `hooks/tests/tests-fresh.test.js`
+- changed `hooks/hooks.json`
+
+### MCP servers
+- added `mcps/godot/server/scripts/api-lookup-cache.mjs`
+- added `mcps/godot/server/scripts/api-lookup-parse.mjs`
+- added `mcps/godot/server/scripts/fixtures/extension_api.min.json`
+- added `mcps/godot/server/src/api-lookup.ts`
+- changed `mcps/godot/README.md`
+- changed `mcps/godot/godot-plugin/addons/claude_mcp/tools/registry_smoke_test.gd`
+- changed `mcps/godot/godot-plugin/addons/claude_mcp/tools/tool_registry.gd`
+- changed `mcps/godot/server/package.json`
+- changed `mcps/godot/server/src/cli.ts`
+- changed `mcps/unity/README.md`
+
+### Other
+- added `mods/contexture-ui/hooks/skill-sets.ts`
+- added `mods/contexture-ui/hooks/skills.ts`
+- added `mods/contexture-ui/tests/skills.test.ts`
+- added `plugins/contexture-career/README.md`
+- added `plugins/contexture-career/skills/application-form-filler/SKILL.md`
+- added `plugins/contexture-career/skills/application-form-filler/references/question-types.md`
+- added `plugins/contexture-career/skills/application-voice/SKILL.md`
+- added `plugins/contexture-career/skills/application-voice/references/fingerprint-scan.md`
+- added `plugins/contexture-career/skills/application-voice/references/samples-guide.md`
+- added `plugins/contexture-career/skills/cover-letter-generator/SKILL.md`
+- added `plugins/contexture-career/skills/interview-prep-generator/SKILL.md`
+- added `plugins/contexture-career/skills/interview-prep-generator/references/star-bank.md`
+- added `plugins/contexture-career/skills/resume-tailoring/SKILL.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/adaptive-modes.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/ats-audit.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/metrics-upgrade.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/portfolio-review.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/profile-template.md`
+- added `plugins/contexture-career/skills/salary-negotiation-prep/SKILL.md`
+- added `plugins/contexture-career/skills/salary-negotiation-prep/references/germany-eu.md`
+- added `scripts/lib/tokens.js`
+- added `scripts/mcp-tool-cost.js`
+- added `scripts/mcp-tool-cost.test.js`
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `README.md`
+- changed `cursor/rules/ui-craft.mdc`
+- changed `evals/PREREG.md`
+- changed `mods/contexture-ui/README.md`
+- changed `mods/contexture-ui/hooks/agents-tab.tsx`
+- changed `mods/contexture-ui/hooks/agents.ts`
+- changed `mods/contexture-ui/hooks/register.tsx`
+- changed `mods/contexture-ui/tests/agents.test.ts`
+- changed `mods/contexture-ui/tests/pane.test.tsx`
+- changed `mods/contexture-ui/types/index.d.ts`
+- changed `scripts/build-plugin.js`
+- changed `scripts/context-cost.js`
+
+### Settings
+- changed `settings/settings.template.json`
+
+### Skills
+- added `skills/capture/lesson-gate.md`
+- added `skills/capture/lesson-gate.mjs`
+- added `skills/capture/lesson-gate.test.mjs`
+- added `skills/docs-drift/SKILL.md`
+- added `skills/docs-drift/agents/openai.yaml`
+- added `skills/docs-drift/docs-drift.mjs`
+- added `skills/docs-drift/docs-drift.test.mjs`
+- added `skills/execute/check-run.mjs`
+- added `skills/execute/test/check-run.test.mjs`
+- added `skills/inbox/SKILL.md`
+- added `skills/inbox/inbox.mjs`
+- added `skills/inbox/inbox.test.mjs`
+- added `skills/install-check/SKILL.md`
+- added `skills/install-check/agents/openai.yaml`
+- added `skills/install-check/install-check.mjs`
+- added `skills/install-check/install-check.test.mjs`
+- added `skills/review/vault-base.mjs`
+- added `skills/review/vault-base.test.mjs`
+- added `skills/rules/claude-md-lint.mjs`
+- added `skills/rules/test/claude-md-lint.test.mjs`
+- added `skills/visual/align.mjs`
+- added `skills/visual/slop.mjs`
+- added `skills/visual/starter-styles.json`
+- added `skills/visual/starter-styles.mjs`
+- added `skills/visual/test/align.test.mjs`
+- added `skills/visual/test/fixtures/slop/bad.css`
+- added `skills/visual/test/fixtures/slop/bad.tsx`
+- added `skills/visual/test/fixtures/slop/good.css`
+- added `skills/visual/test/fixtures/slop/good.tsx`
+- added `skills/visual/test/slop.test.mjs`
+- added `skills/visual/test/starter-styles.test.mjs`
+- added `skills/visualise-codemap/canvas.mjs`
+- added `skills/visualise-codemap/canvas.test.mjs`
+- changed `skills/capture/SKILL.md`
+- changed `skills/execute/SKILL.md`
+- changed `skills/execute/done-criteria.md`
+- changed `skills/recap/SKILL.md`
+- changed `skills/review/angles.md`
+- changed `skills/review/gate-scan.mjs`
+- changed `skills/review/gate-scan.test.mjs`
+- changed `skills/review/gates.md`
+- changed `skills/review/outputs.md`
+- changed `skills/review/pr-vault-iterations.md`
+- changed `skills/review/report.md`
+- changed `skills/rules/SKILL.md`
+- changed `skills/visual/SKILL.md`
+- changed `skills/visual/contract-defaults.json`
+- changed `skills/visual/test/visual.test.mjs`
+- changed `skills/visual/visual.mjs`
+- changed `skills/visualise-codemap/reference.md`
+- changed `skills/visualise-codemap/visualise-codemap.mjs`
+
 ## 2026-11-22 — Map page from the codemap with components, a guided tour, code snippets and changes since a ref; the Work panel Files tab gets Open map, branch dots and the tour; codemap handles nested sub-projects and big repos; /review shows how a change moves the architecture; diagrams get a check step, a before/after delta and easier zoom and pan.
 
 _18 added, 40 changed, 0 removed._

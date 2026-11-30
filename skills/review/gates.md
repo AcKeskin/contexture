@@ -7,7 +7,7 @@ A gate is anything that would have made the change fail: a test, an assertion, a
 - `--since <ref>`: `node <skill dir>/gate-scan.mjs --git <ref>`
 - `--pr N`: save `gh pr diff <N>` to `.review-run.tmp.diff` at the project root, then `node <skill dir>/gate-scan.mjs --file .review-run.tmp.diff`. Delete the file after.
 
-It prints `GATE_SUMMARY`, one `TAG` line per suspect line, `LISTED` for every file in a test, CI, lint-config or snapshot path, `AGENT` for agent config, and `GENERATED` for lockfiles, codegen and engine metadata (`.meta`, `.import`, `.uid`). Drop `GENERATED` files from the review scope and count them in the header.
+It prints `GATE_SUMMARY`, one `TAG` line per suspect line, `LISTED` for every file in a test, CI, lint-config or snapshot path, `AGENT` for agent config, and `GENERATED` for lockfiles, codegen and engine metadata (`.meta`, `.import`, `.uid`). Drop `GENERATED` files from the review scope and count them in the header. `ATTENTION <path> | <why>` lines name changed files the project wants a human to look at; see [report.md](report.md) for where they go. They come from `.claude/review-attention.md` when it exists (`--attention <file>` points elsewhere): one `- \`glob\` — why` line per path, `**` for any depth, a trailing `/` for a whole folder.
 
 ## Three levels, never merged
 
@@ -18,6 +18,8 @@ It prints `GATE_SUMMARY`, one `TAG` line per suspect line, `LISTED` for every fi
 | Tag | What it saw |
 | --- | --- |
 | `test-removed` | a test declaration deleted |
+| `test-file-deleted` | a whole test file deleted (one tag for the file) |
+| `assert-removed` | a test file drops more asserts than it adds, outside hunks that removed a test (comment lines not counted) |
 | `test-skipped` | `.skip`, `.only`, `xit`, `@pytest.mark.skip`, `[Ignore]`, `#[ignore]`, `t.Skip`, GUT `pending` |
 | `suppression` | `eslint-disable`, `@ts-ignore`, `# noqa`, `# type: ignore`, `#pragma warning disable`, `@warning_ignore`, `#[allow(` |
 | `gate-relaxed` | a timeout or retry count up, a threshold or coverage bar down, or an exact assertion turned into a bound |

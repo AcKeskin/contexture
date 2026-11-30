@@ -72,6 +72,9 @@ export type AgentRow = {
 }
 export type AgentView = { rows: AgentRow[]; at: number; clearedAt: number; convergedAt: number }
 export type AgentNote = { last: string; files: string[] }
+// The agent Open shows in the tab where the app has no main view: its transcript
+// lines, and how many lines up from the newest the view is scrolled (0 follows).
+export type AgentPeek = { id: string; lines: string[]; back: number }
 export type FormId = 'orchestrate' | 'dispatch' | 'execute' | 'review' | 'checkpoint' | 'capture' | 'autonomy' | 'sessions'
 export type BoardRow = { session: string; owns: string; status: string; handoffs: string }
 export type CheckKind = 'test' | 'type' | 'lint'
@@ -86,6 +89,7 @@ export type FileChange = {
 export type CodemapView = { tree?: CodemapTree; mtimeMs: number; error?: string }
 export type TourStop = { file: string; line: number; title: string; why: string }
 // isDraft: tour.mjs drafted it and the reasons were not rewritten yet.
+export type SkillSetState = { name: string | null; drop: string[] }
 export type TourView = { stops: TourStop[]; mtimeMs: number; isDraft: boolean; error?: string }
 
 declare module 'claude-code' {
@@ -108,6 +112,7 @@ declare module 'claude-code' {
       picked: Shaped<string[]>
       agents: Shaped<AgentView>
       agentNotes: Shaped<Record<string, AgentNote>>
+      agentPeek: Shaped<AgentPeek | null>
       form: Shaped<FormId | null>
       formFields: Shaped<Record<string, string>>
       contract: Shaped<Record<string, string>>
@@ -125,6 +130,7 @@ declare module 'claude-code' {
       tour: Shaped<TourView>
       tourStop: Shaped<number | null>
       hasMapPage: Shaped<boolean>
+      skillSet: Shaped<SkillSetState>
     }
   }
 }

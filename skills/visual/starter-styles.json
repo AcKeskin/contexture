@@ -1,0 +1,77 @@
+{
+  "note": "Starting points for ui-direction-ask, not a theme to ship as is. No colors: the palette comes from the project or from one seed with a tool. Fonts are on Google Fonts (checked by test/starter-styles.test.mjs).",
+  "styles": [
+    {
+      "id": "ledger",
+      "feeling": "exact, calm, trustworthy",
+      "mode": "Operate",
+      "for": "dashboards, billing, admin and settings tools used daily",
+      "polarity": "light first",
+      "density": "compact: 4px base, 8/12/16/24 steps, 32px rows",
+      "shape": "radius 4px controls, 6px panels; 1px borders, no shadows on rows",
+      "type": { "display": "IBM Plex Sans", "body": "IBM Plex Sans", "mono": "IBM Plex Mono", "scale": "1.2, numbers in tabular mono" },
+      "motion": "120-160ms ease-out, opacity and transform only",
+      "avoid": ["hero-metric", "card-wrapped-rows", "many-accents"]
+    },
+    {
+      "id": "console",
+      "feeling": "dense, quiet, fast",
+      "mode": "Operate",
+      "for": "developer tools, logs, monitoring, editors",
+      "polarity": "dark first",
+      "density": "high: 4px base, 28px rows, panels split by 1px lines",
+      "shape": "radius 2px; separation by lines and tone, not cards",
+      "type": { "display": "Public Sans", "body": "Public Sans", "mono": "JetBrains Mono", "scale": "1.15, mono only for code, ids and numbers" },
+      "motion": "none on lists; 100ms for hover and focus",
+      "avoid": ["neon-on-dark", "glow-halo", "fake-liveness"]
+    },
+    {
+      "id": "reader",
+      "feeling": "unhurried, clear, literate",
+      "mode": "Read",
+      "for": "docs, essays, changelogs, knowledge bases",
+      "polarity": "light first",
+      "density": "spacious: 68ch measure, 1.6 line height, 32/48px between sections",
+      "shape": "almost none: radius 2px on code blocks, rules between sections",
+      "type": { "display": "Source Serif 4", "body": "Source Serif 4", "mono": "Source Code Pro", "scale": "1.25, UI chrome in Source Sans 3" },
+      "motion": "none beyond link hover",
+      "avoid": ["eyebrow-labels", "numbered-sections", "cream-default"]
+    },
+    {
+      "id": "field-guide",
+      "feeling": "grounded, practical, warm without being cute",
+      "mode": "Read",
+      "for": "guides, onboarding, learning content, health or outdoor products",
+      "polarity": "light first",
+      "density": "balanced: 8px base, 64ch measure",
+      "shape": "radius 6px; illustrations or photos instead of icon tiles",
+      "type": { "display": "Literata", "body": "Work Sans", "mono": "IBM Plex Mono", "scale": "1.25" },
+      "motion": "200ms ease-out for disclosure only",
+      "avoid": ["icon-tile-heading", "three-identical-cards", "emoji-icons"]
+    },
+    {
+      "id": "signal",
+      "feeling": "direct, confident, plain-spoken",
+      "mode": "Persuade",
+      "for": "landing pages, pricing, launch pages",
+      "polarity": "light first",
+      "density": "bold: big type steps, one idea per screen, wide margins",
+      "shape": "square corners, heavy rules, one solid color block per page",
+      "type": { "display": "Archivo", "body": "Archivo", "mono": "Space Mono", "scale": "1.333, display in Archivo Narrow weight 700" },
+      "motion": "one entrance on the hero only, 240ms ease-out",
+      "avoid": ["purple-hero-gradient", "hero-metric", "buzzword-copy"]
+    },
+    {
+      "id": "gallery",
+      "feeling": "dramatic, crafted, still",
+      "mode": "Experience",
+      "for": "portfolios, showcases, game and studio sites",
+      "polarity": "dark first",
+      "density": "airy: full-bleed media, text in a narrow column",
+      "shape": "no cards; media edge to edge, captions in small caps of the body face",
+      "type": { "display": "Fraunces", "body": "Manrope", "mono": "DM Mono", "scale": "1.5, display upright at weight 600" },
+      "motion": "slow crossfades 400ms on media only; respect reduced motion",
+      "avoid": ["glassmorphism", "floating-motion", "gradient-text"]
+    }
+  ]
+}

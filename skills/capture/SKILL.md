@@ -134,6 +134,10 @@ Before proposing, run two checks so bloat cannot enter the corpus at the source 
 
 Guards, not gates — the user can override in §7, but the check must *run* and its result must appear in the proposal.
 
+### 6c. Lesson gate
+
+For a rule, lesson or preference taken from the session (not a project fact), run [lesson-gate.md](lesson-gate.md) before proposing. Never propose a BLOCKED candidate, and never reword one to pass.
+
 ### 7. Propose
 
 Show the user:
@@ -165,7 +169,7 @@ Before every write, read [secret-scan.md](secret-scan.md) and run it on the draf
 2. Loop back to step 7.
 
 **On reject:**
-1. Discard. No file, no index change, no residue.
+1. Discard. No file, no index change; only the §6c ledger line when the gate ran.
 2. Acknowledge and move on.
 
 More in [reference.md](reference.md): failure modes, What capture does NOT do.
