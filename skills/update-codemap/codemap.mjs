@@ -927,10 +927,35 @@ function resolveImport(target, sourceRel, topLevelDirs, fileIndex) {
   }
   if (!candidates || !candidates.length) return null;
   if (candidates.length === 1) return { rel: candidates[0], mod: moduleOf(candidates[0]) };
+  const picked = nearestCandidate(candidates, sourceRel, target);
+  return picked ? { rel: picked, mod: moduleOf(picked) } : null;
+}
+
+// Imports that matched several files and could not be told apart, for this run: { from, target, candidates }.
+// codemap.json keeps the count and the first AMBIGUOUS_EXAMPLES.
+let ambiguousImports = [];
+const AMBIGUOUS_EXAMPLES = 50;
+
+// Several files match an import: keep the same-module ones, then the one sharing the longest
+// folder path with the importer. A tie means no edge, and the import is counted: a missing edge
+// beats a wrong one between unrelated parts (CodeCharta found exactly that, 2026-09-08).
+function nearestCandidate(candidates, sourceRel, target) {
   const sourceMod = moduleOf(sourceRel);
-  const sameModule = candidates.find((c) => moduleOf(c) === sourceMod);
-  if (sameModule) return { rel: sameModule, mod: sourceMod };
-  return { rel: candidates[0], mod: moduleOf(candidates[0]) };
+  const sameModule = candidates.filter((c) => moduleOf(c) === sourceMod);
+  const pool = sameModule.length ? sameModule : candidates;
+  if (pool.length === 1) return pool[0];
+  const from = sourceRel.split('/').slice(0, -1);
+  const shared = (rel) => {
+    const dirs = rel.split('/').slice(0, -1);
+    let n = 0;
+    while (n < dirs.length && n < from.length && dirs[n] === from[n]) n++;
+    return n;
+  };
+  const best = Math.max(...pool.map(shared));
+  const nearest = pool.filter((c) => shared(c) === best);
+  if (nearest.length === 1) return nearest[0];
+  ambiguousImports.push({ from: sourceRel, target, candidates: [...nearest].sort() });
+  return null;
 }
 
 function matchAgainstIndex(rel, fileIndex) {
@@ -967,11 +992,17 @@ function resolveExtensionlessPath(target, sourceRel, fileIndex, topLevelDirs) {
       if (narrowed.length) cands = narrowed;
     }
     if (cands.length === 1) return { rel: cands[0], mod: moduleOf(cands[0]) };
-    // Multiple: prefer same module as the source, else module-level edge to the first.
+    // Multiple: the nearest same-module file when only one is nearest; with no same-module
+    // file, a module-level edge when they all sit in one module; else nothing.
     const srcMod = moduleOf(sourceRel);
-    const same = cands.find((r) => moduleOf(r) === srcMod);
-    if (same) return { rel: same, mod: srcMod };
-    return { mod: moduleOf(cands[0]) };
+    if (cands.some((r) => moduleOf(r) === srcMod)) {
+      const picked = nearestCandidate(cands, sourceRel, target);
+      return picked ? { rel: picked, mod: srcMod } : null;
+    }
+    const mods = new Set(cands.map((r) => moduleOf(r)));
+    if (mods.size === 1) return { mod: moduleOf(cands[0]) };
+    ambiguousImports.push({ from: sourceRel, target, candidates: [...cands].sort() });
+    return null;
   }
   // No file basename matched — the last segment may name a package DIRECTORY (Go/Java
   // style). If exactly one indexed file lives directly under a dir of that name, treat it
@@ -1067,29 +1098,73 @@ function detectEntryPoints(root, files, moduleRoots, toSource) {
   return entries.filter((e) => { if (seen.has(e.rel)) return false; seen.add(e.rel); return true; });
 }
 
-// Commits per file over the last ACTIVITY_DAYS and the date of the latest one, from one
-// `git log`. Paths are relative to `root` (`--relative`). Empty outside git or on error.
+// Git history per file from one `git log` over HISTORY_DAYS, paths relative to `root`:
+//   commits, last — commits in the last ACTIVITY_DAYS and the latest change date (only for
+//     files changed in that window, as before);
+//   churn — lines added plus deleted; fixCommits — commits whose subject reads as a fix;
+//   authors — distinct authors; together — rel → commits shared with each other file.
+// Commits touching more than BULK_COMMIT_FILES files (renames, formatting) count for the file
+// but not for `together`: they would couple everything. Empty outside git or on error.
 const ACTIVITY_DAYS = 90;
 const ACTIVITY_TOP = 12;
-function gitActivity(root) {
+const HISTORY_DAYS = 365;
+const BULK_COMMIT_FILES = 30;
+// "Changes with": another file shares at least CHANGES_WITH_MIN commits and at least
+// CHANGES_WITH_SHARE of this file's commits (CodeCharta's temporal coupling uses 5 and 35%).
+const CHANGES_WITH_MIN = 3;
+const CHANGES_WITH_SHARE = 0.35;
+const CHANGES_WITH_TOP = 8;
+const FIX_SUBJECT = /^(?:hot)?fix(?:\(.*?\))?!?:|\b(?:hot)?fix(?:es|ed)?\b|\bbug(?:fix)?s?\b/i;
+function gitActivity(root, now = new Date()) {
   const activity = new Map();
   let text;
   try {
-    text = execFileSync('git', ['log', `--since=${ACTIVITY_DAYS}.days.ago`, '--no-merges', '--relative', '--name-only', '--format=%x00%cs'],
-      { cwd: root, encoding: 'utf8', timeout: 15000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    text = execFileSync('git', ['log', `--since=${HISTORY_DAYS}.days.ago`, '--no-merges', '--no-renames', '--relative', '--numstat', '--format=%x00%cs%x09%aN%x09%s'],
+      { cwd: root, encoding: 'utf8', timeout: 30000, maxBuffer: 256 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch {
     return activity;
   }
+  const recentFrom = new Date(now.getTime() - ACTIVITY_DAYS * 86400000).toISOString().slice(0, 10);
   for (const commit of text.split('\0')) {
-    const lines = commit.split('\n').map((l) => l.trim()).filter(Boolean);
-    const date = lines.shift();
-    for (const rel of new Set(lines)) {
-      const a = activity.get(rel);
-      if (a) a.commits++;
-      else activity.set(rel, { commits: 1, last: date });
+    const lines = commit.split('\n').filter((l) => l.trim());
+    const head = lines.shift();
+    if (!head) continue;
+    const [date, author, subject = ''] = head.split('\t');
+    const isFix = FIX_SUBJECT.test(subject);
+    const touched = new Map(); // rel → lines changed
+    for (const l of lines) {
+      const [add, del, rel] = l.split('\t');
+      if (!rel) continue;
+      touched.set(rel, (touched.get(rel) || 0) + (Number(add) || 0) + (Number(del) || 0)); // '-' for binary
+    }
+    const isBulk = touched.size > BULK_COMMIT_FILES;
+    for (const [rel, changed] of touched) {
+      let a = activity.get(rel);
+      if (!a) activity.set(rel, (a = { commits: 0, last: null, total: 0, churn: 0, fixCommits: 0, authors: new Set(), together: new Map() }));
+      a.total++;
+      a.churn += changed;
+      if (isFix) a.fixCommits++;
+      if (author) a.authors.add(author);
+      if (date >= recentFrom) {
+        a.commits++;
+        if (!a.last) a.last = date; // newest first
+      }
+      if (isBulk) continue;
+      for (const other of touched.keys()) if (other !== rel) a.together.set(other, (a.together.get(other) || 0) + 1);
     }
   }
   return activity;
+}
+
+// Files that change in the same commits as `rel`, most shared first: [{ file, together, share }].
+// `indexed` keeps only files the map knows.
+function changesWith(a, indexed) {
+  const out = [];
+  for (const [file, together] of a.together) {
+    const share = together / a.total;
+    if (together >= CHANGES_WITH_MIN && share >= CHANGES_WITH_SHARE && indexed.has(file)) out.push({ file, together, share: Math.round(share * 100) / 100 });
+  }
+  return out.sort((x, y) => y.together - x.together || x.file.localeCompare(y.file)).slice(0, CHANGES_WITH_TOP);
 }
 
 // rel → names a file defines: functions and methods, exports, classes and their methods.
@@ -1226,6 +1301,7 @@ function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges,
     }
   }
   const files = {};
+  const indexed = new Set([...groups.values()].flat().map((it) => it.rel));
   for (const g of sortedGroups) {
     for (const it of [...groups.get(g)].sort((a, b) => a.rel.localeCompare(b.rel))) {
       const a = activity.get(it.rel);
@@ -1249,7 +1325,9 @@ function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges,
         ...(reached.length > tests.length ? { testsTotal: reached.length } : {}),
         ...(refEdges.has(it.rel) ? { refs: [...refEdges.get(it.rel)].sort() } : {}),
         ...(refBy.has(it.rel) ? { referencedBy: [...refBy.get(it.rel)].sort() } : {}),
-        ...(a ? { commits: a.commits, lastChange: a.last } : {}),
+        ...(a && a.commits ? { commits: a.commits, lastChange: a.last } : {}),
+        ...(a ? { churn: a.churn, fixCommits: a.fixCommits, authors: a.authors.size } : {}),
+        ...(a && changesWith(a, indexed).length ? { changesWith: changesWith(a, indexed) } : {}),
       };
     }
   }
@@ -1267,7 +1345,11 @@ function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges,
     .map(({ module, ...c }) => c);
   const calls = [...jsonCalls].sort((a, b) => a.file.localeCompare(b.file) || a.caller.localeCompare(b.caller) || a.callee.localeCompare(b.callee));
   const callSequences = [...jsonCallSeq].sort((a, b) => a.file.localeCompare(b.file) || a.caller.localeCompare(b.caller));
-  return { version: 1, project: projectName, updated: today, entryPoints, files, modules, classes, calls, callSequences };
+  const git = activity.size ? { git: { activityDays: ACTIVITY_DAYS, historyDays: HISTORY_DAYS } } : {};
+  const ambiguous = ambiguousImports.length
+    ? { ambiguousImports: { count: ambiguousImports.length, examples: [...ambiguousImports].sort((x, y) => x.from.localeCompare(y.from) || x.target.localeCompare(y.target)).slice(0, AMBIGUOUS_EXAMPLES) } }
+    : {};
+  return { version: 1, project: projectName, updated: today, ...git, entryPoints, files, modules, classes, calls, callSequences, ...ambiguous };
 }
 
 // Parse many files at once: worker threads each run tree-sitter on part of `jobs`
@@ -1320,7 +1402,7 @@ function loadPreviousCodemap(codemapPath) {
 // Bumped on cached-entry schema changes (v2 added `calls`; v3 added `defines`; v4 added
 // `callSeq`; v5 added `callResolution`; v7 re-derives file roles; v8 re-derives purposes; v9 adds `lines`, `hash`, `symbols`; v10 adds `refs`) — an older entry lacks the field, so the bump forces a
 // one-time cold rebuild rather than a partial read.
-const CACHE_VERSION = 11;
+const CACHE_VERSION = 12;
 
 function loadExtractCache(cachePath) {
   try {
@@ -1850,6 +1932,7 @@ async function main() {
   if (!fs.existsSync(root)) { console.error(`root not found: ${root}`); process.exit(1); }
 
   log(args, `root: ${root}`);
+  ambiguousImports = [];
   const projectName = readProjectName(root);
   log(args, `project: ${projectName}`);
 
@@ -2328,7 +2411,7 @@ async function main() {
   // the last ACTIVITY_DAYS (git log is newest first, so `last` is the latest change).
   const activity = gitActivity(root);
   const indexed = new Set(allFiles.map((f) => f.rel));
-  const active = [...activity.entries()].filter(([rel]) => indexed.has(rel))
+  const active = [...activity.entries()].filter(([rel, a]) => indexed.has(rel) && a.commits > 0)
     .sort((a, b) => b[1].commits - a[1].commits || b[1].last.localeCompare(a[1].last) || a[0].localeCompare(b[0]))
     .slice(0, ACTIVITY_TOP);
   if (active.length) {
@@ -2390,6 +2473,18 @@ async function main() {
         allClassEntries.push({ file: it.rel, module: g, ...c });
       }
     }
+  }
+  // C++ has one base list for classes and interfaces. A base that is a project interface
+  // (all pure virtual, no data) is implemented, not extended. Copies, so the cache keeps
+  // the per-file view.
+  const cppInterfaces = new Set(allClassEntries
+    .filter((c) => c.kind === 'interface' && /^cpp-/.test(LANG_BY_EXT[path.extname(c.file).toLowerCase()] || ''))
+    .map((c) => c.name));
+  for (let i = 0; i < allClassEntries.length; i++) {
+    const c = allClassEntries[i];
+    if (!/^cpp-/.test(LANG_BY_EXT[path.extname(c.file).toLowerCase()] || '')) continue;
+    const impl = c.extends.filter((b) => cppInterfaces.has(b));
+    if (impl.length) allClassEntries[i] = { ...c, extends: c.extends.filter((b) => !cppInterfaces.has(b)), implements: [...c.implements, ...impl] };
   }
 
   // Cross-file confirmation for type resolution. The per-file resolvers (TS/C#) emit `unconfirmed` resolutions
@@ -2671,6 +2766,7 @@ async function main() {
     log(args, `warnings (malformed config lines, ignored):`);
     for (const w of config.warnings) log(args, `  - line ${w.line}: ${w.text}`);
   }
+  if (ambiguousImports.length) log(args, `${ambiguousImports.length} imports matched several files equally and got no edge (codemap.json ambiguousImports)`);
   if (dirtyClearedFrom !== null) log(args, `dirty sentinel cleared (last marked: ${dirtyClearedFrom})`);
   log(args, isUnchanged ? `unchanged ${path.relative(root, codemapPath)}` : `wrote ${path.relative(root, codemapPath)}`);
 }

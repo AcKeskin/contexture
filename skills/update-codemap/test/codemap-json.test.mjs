@@ -133,3 +133,109 @@ test('a project big enough for parallel parsing gets the same per-file data', ()
     assert.deepEqual(f.symbols.map((s) => [s.name, s.line, s.exported]), [[`f${i}`, 3, true]]);
   }
 });
+
+test('C++ types carry signatures, enums, interfaces, namespaces and member ownership', { skip: !HAS_AST }, () => {
+  const root = project({
+    'codec/IEncoder.hpp': [
+      'namespace flow::codec {',
+      'enum class Preset { Fast, Quality };',
+      'class FLOW_API IEncoder {',
+      'public:',
+      '  virtual ~IEncoder() = default;',
+      '  virtual Result<int> configure(const Config& config, int width) = 0;',
+      '};',
+      'class NvencEncoder : public IEncoder {',
+      'public:',
+      '  Result<int> configure(const Config& config, int width) override;',
+      'private:',
+      '  void open();',
+      '  int session = 0, retries;',
+      '};',
+      '}',
+    ].join('\n'),
+    'stream/StreamHost.hpp': [
+      '#include "../codec/IEncoder.hpp"',
+      'class RateController;',
+      'MACRO_NAMESPACE_BEGIN',
+      'enum class Mode {',
+      '  LIVE,',
+      '  REPLAY',
+      '};',
+      'class StreamHost : public std::enable_shared_from_this<StreamHost> {',
+      '  std::unique_ptr<codec::IEncoder> encoder;',
+      '  std::vector<Picture> pool;',
+      '  RateController* rate;',
+      '  std::shared_ptr<Device> device;',
+      '};',
+    ].join('\n'),
+  });
+  run(root);
+  const { classes } = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'codemap.json'), 'utf8'));
+  const byName = (n) => classes.filter((c) => c.name === n);
+  const [iface] = byName('IEncoder');
+  assert.equal(iface.kind, 'interface');
+  assert.equal(iface.namespace, 'flow::codec');
+  assert.deepEqual(iface.signatures, [{ name: 'configure', params: [{ name: 'config', type: 'Config&' }, { name: 'width', type: 'int' }], returns: 'Result<int>', access: 'public', abstract: true }]);
+  const [nvenc] = byName('NvencEncoder');
+  assert.deepEqual(nvenc.extends, []);
+  assert.deepEqual(nvenc.implements, ['IEncoder']);
+  assert.deepEqual(nvenc.methods, ['configure']);
+  assert.equal(nvenc.signatures.find((s) => s.name === 'open').access, 'private');
+  assert.deepEqual(nvenc.fields.map((f) => f.name), ['session', 'retries']);
+  assert.deepEqual(byName('Preset')[0].values, ['Fast', 'Quality']);
+  assert.deepEqual(byName('Mode')[0].values, ['LIVE', 'REPLAY'], 'last enum value on its own line is not a macro');
+  assert.equal(byName('RateController').length, 0, 'a forward declaration is not a type');
+  const [host] = byName('StreamHost');
+  assert.deepEqual(host.extends, ['enable_shared_from_this']);
+  const field = (n) => host.fields.find((f) => f.name === n);
+  assert.deepEqual([field('encoder').types, field('encoder').owns], [['IEncoder'], true]);
+  assert.deepEqual([field('pool').types, field('pool').owns], [['Picture'], true]);
+  assert.deepEqual([field('rate').types, field('rate').owns], [['RateController'], false]);
+  assert.deepEqual([field('device').types, field('device').owns], [['Device'], false]);
+});
+
+function git(root, args, date) {
+  const env = { ...process.env, GIT_AUTHOR_NAME: 'A', GIT_AUTHOR_EMAIL: 'a@x', GIT_COMMITTER_NAME: 'A', GIT_COMMITTER_EMAIL: 'a@x' };
+  if (date) Object.assign(env, { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date });
+  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env });
+  assert.equal(r.status, 0, r.stderr);
+}
+
+test('codemap.json carries churn, fix commits, authors and the files that change together', () => {
+  const root = project({ 'src/a.ts': 'export const a = 0;\n', 'src/b.ts': 'export const b = 0;\n', 'src/c.ts': 'export const c = 0;\n' });
+  git(root, ['init', '-q']);
+  const day = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  git(root, ['add', '.']);
+  git(root, ['commit', '-qm', 'start'], day(200));
+  for (let i = 1; i <= 4; i++) {
+    fs.appendFileSync(path.join(root, 'src/a.ts'), `export const a${i} = ${i};\n`);
+    fs.appendFileSync(path.join(root, 'src/b.ts'), `export const b${i} = ${i};\n`);
+    if (i === 1) fs.appendFileSync(path.join(root, 'src/c.ts'), 'export const c1 = 1;\n');
+    git(root, ['commit', '-qam', i === 2 ? 'fix: off by one' : `step ${i}`], day(20 - i));
+  }
+  run(root);
+  const json = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'codemap.json'), 'utf8'));
+  assert.deepEqual(json.git, { activityDays: 90, historyDays: 365 });
+  const a = json.files['src/a.ts'];
+  assert.equal(a.commits, 4); // the 200-day-old commit is outside the 90-day window
+  assert.equal(a.churn, 5);
+  assert.equal(a.fixCommits, 1);
+  assert.equal(a.authors, 1);
+  assert.deepEqual(a.changesWith, [{ file: 'src/b.ts', together: 5, share: 1 }]);
+  assert.equal(json.files['src/c.ts'].changesWith, undefined); // shares 2 commits with a.ts, under the minimum of 3
+});
+
+test('an include that matches two files equally gets no edge and is counted', () => {
+  const root = project({
+    'engine/render/config.h': '#pragma once\nint render_cfg();\n',
+    'engine/audio/config.h': '#pragma once\nint audio_cfg();\n',
+    'engine/render/draw.cpp': '#include "config.h"\nint draw() { return render_cfg(); }\n',
+    'tools/main.cpp': '#include "config.h"\nint main() { return 0; }\n',
+  });
+  run(root);
+  const json = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'codemap.json'), 'utf8'));
+  assert.deepEqual(json.files['engine/render/draw.cpp'].imports, ['engine/render/config.h']); // nearest folder wins
+  assert.deepEqual(json.files['tools/main.cpp'].imports, []);
+  assert.equal(json.ambiguousImports.count, 1);
+  assert.deepEqual(json.ambiguousImports.examples[0], { from: 'tools/main.cpp', target: 'config.h', candidates: ['engine/audio/config.h', 'engine/render/config.h'] });
+});

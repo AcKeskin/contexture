@@ -21,7 +21,7 @@ Read the component first (props, slots, states, the data it renders). An axis ea
 | Quantity | zero, one, typical, ten times typical | it renders a list or grid |
 | Container | 320px, squeezed by a flex sibling, very wide | it can sit in more than one layout |
 | State | loading, error, disabled, and each product state it has | it has async data or interaction |
-| Environment | dark theme, 200% zoom, reduced motion, touch | the app supports them |
+| Environment | dark theme, high contrast, Windows contrast theme (forced colors), 200% zoom, reduced motion, touch | the app supports them |
 
 ## 3. Build the harness page
 

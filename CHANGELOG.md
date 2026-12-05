@@ -23,6 +23,51 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-05 — ui-craft gets size floors, system settings, dialog and copy rules from Apple HIG, and align checks text and click target sizes; codemap carries class members (signatures, enums, C++ interfaces, ownership); visualise-codemap draws UML class diagrams with owns/uses arrows and stub boxes, and --doc drafts an architecture page from the codemap; codemap adds git history signals (churn, fix commits, co-change), drops guessed import edges, and gate.mjs fails on import cycles and size limits.
+
+_6 added, 24 changed, 0 removed._
+
+### Architectural rules
+- changed `architectural-rules/ui-craft/craft-floor.md`
+- changed `architectural-rules/ui-craft/interaction.md`
+
+### Commands
+- changed `commands/visualise-codemap.md`
+
+### Cross-tool instructions
+- changed `.github/instructions/ui-craft.instructions.md`
+
+### Other
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `cursor/rules/ui-craft.mdc`
+
+### Skills
+- added `skills/update-codemap/gate.mjs`
+- added `skills/update-codemap/test/gate.test.mjs`
+- added `skills/visualise-codemap/architecture-doc.md`
+- added `skills/visualise-codemap/architecture.mjs`
+- added `skills/visualise-codemap/architecture.test.mjs`
+- added `skills/visualise-codemap/class-diagram.mjs`
+- changed `skills/execute/SKILL.md`
+- changed `skills/execute/reference.md`
+- changed `skills/update-codemap/SKILL.md`
+- changed `skills/update-codemap/codemap.mjs`
+- changed `skills/update-codemap/spec.md`
+- changed `skills/update-codemap/test/codemap-json.test.mjs`
+- changed `skills/update-codemap/treesitter.mjs`
+- changed `skills/visual/SKILL.md`
+- changed `skills/visual/align.mjs`
+- changed `skills/visual/break.md`
+- changed `skills/visual/slop.mjs`
+- changed `skills/visual/test/align.test.mjs`
+- changed `skills/visual/test/fixtures/slop/bad.tsx`
+- changed `skills/visual/test/slop.test.mjs`
+- changed `skills/visualise-codemap/SKILL.md`
+- changed `skills/visualise-codemap/reference.md`
+- changed `skills/visualise-codemap/visualise-codemap.mjs`
+
 ## 2026-11-30 — New optional contexture-career plugin for job applications; /execute runs checks so a pipe or || true can't fake a pass and shows test counts; review flags deleted tests and removed asserts and always shows files marked for a human; new /install-check, /inbox, /docs-drift and /rules lint-md; /capture checks a rule's evidence; visual gets contrast fixes, a UI-tell code check, starter styles and an align check; Obsidian review base and codemap canvas; skill and MCP token costs; Godot api_lookup; Agents tab Open works in the desktop app.
 
 _67 added, 46 changed, 0 removed._

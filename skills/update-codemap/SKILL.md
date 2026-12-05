@@ -49,6 +49,8 @@ The script honors `$CLAUDE_PROJECT_DIR`, reads `.claude/codemap.config.md` (skip
 
 **How a change moves the architecture.** `node <skill-dir>/arch-delta.mjs --base <ref> [--head <ref>] [--depth N]` builds the codemap at the merge base of the two refs and at the head (default HEAD) in temporary git worktrees (no hooks run; the project's `.claude/` is untouched) and compares them folder by folder (`--depth`, default 2 segments): new and removed folder links, changed import counts, new and broken cycles, new and gone folders, and exports added, removed or changed. Prints the JSON `architecture` object `/review` shows on its page, with a Mermaid diagram (new links green, removed red dashed). Changed exports carry their old and new code as a line diff (up to 40 lines each, 40 exports); added and removed ones, their declaration line. When no code file changed it skips the build.
 
+**Code gate.** `node <skill-dir>/gate.mjs [--root <dir>] [--no-refresh] [--json] [--init]` refreshes the codemap and checks it against `.claude/code-gate.json`: import cycles between files (`"cycles": "error" | "warn" | "off"`) and per-file limits on any number in codemap.json (`"limits": { "lines": 1000, "churn": 2000 }`), with `"exclude"` globs. A known cycle (`{ "files": [...], "reason" }`) or a file allowed past a limit (`{ "file", "metric", "max", "reason" }`) goes under `"accept"`; an accept entry that matches nothing now is a warning, so it gets removed. `--init` writes the file with today's cycles and oversize files accepted, so only new ones fail. Exit 0 pass, 1 failed, 2 could not run. `/execute` runs it after a step's checks when the file exists.
+
 ## When to run
 
 - User types `/update-codemap`.

@@ -115,7 +115,7 @@ Plan drift is cheap to fix; silent scope creep is not.
 
 Run the step's Verification. Three kinds:
 
-- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run it with `check-run.mjs -- <cmd>` (pipefail; exit 3: `|| true` or the like hid the result). Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command.
+- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run it with `check-run.mjs -- <cmd>` (pipefail; exit 3: `|| true` or the like hid the result). Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command, then the [code gate](reference.md#code-gate).
 - **Artifact-shaped** (`file X contains function Y`, `export Z is defined`). Use Read + Grep to verify.
 - **User-attested** (`button renders red`, `loading state is smooth`). No automated test. Mark the step as `unverified, user-attested` and ask the user:
 
@@ -196,8 +196,6 @@ See [reference.md](reference.md), *What execute does not do*: no plan drafting, 
   > Plan <slug> v<N> is `<status>`. Running it anyway? (y/N)
 
   Default behaviour is to stop unless the user confirms. The warning lets `/execute <path>` re-run an old version intentionally without surprise.
-
-- **Verification output too long.** Cap the shown output at ~50 lines. Summarise the rest. The user can request more.
 
 - **Subagent summary missing verification evidence.** Treat the step as unverified; run the verification in the main context before advancing.
 

@@ -202,6 +202,232 @@ function modulePathTarget(raw, { sep, dropLast = false, dropHead = [] } = {}) {
   return parts.join('/');
 }
 
+// --- member helpers (signatures, access, named types) --------------------------
+
+// A field with the named types its type node mentions (`Map<string, Foo>` → ['Map', 'Foo']),
+// so a renderer can link `List<Bar>` to Bar. Left off when there are none.
+function withTypes(field, typeNode, idType) {
+  if (!typeNode) return field;
+  const types = [];
+  for (const d of descendants(typeNode)) if (d.type === idType && !types.includes(d.text)) types.push(d.text);
+  return types.length ? { ...field, types } : field;
+}
+
+function shortType(text) {
+  return (text || '').replace(/^:\s*/, '').replace(/\s+/g, ' ').trim();
+}
+
+// TS: `private x`, `#x` → private; otherwise public.
+function tsAccess(node, name) {
+  if (name && name.startsWith('#')) return 'private';
+  const mod = node.namedChildren.find((c) => c.type === 'accessibility_modifier');
+  return mod ? mod.text : 'public';
+}
+
+function tsSignatures(body) {
+  const out = [];
+  if (!body) return out;
+  for (const m of body.namedChildren) {
+    if (m.type !== 'method_definition' && m.type !== 'method_signature' && m.type !== 'abstract_method_signature') continue;
+    const name = childField(m, 'name')?.text;
+    if (!name || name === 'constructor' || out.length >= SIGNATURE_CAP) continue;
+    const params = [];
+    const list = childField(m, 'parameters');
+    if (list) for (const p of list.namedChildren) {
+      if (p.type !== 'required_parameter' && p.type !== 'optional_parameter') continue;
+      const pat = childField(p, 'pattern');
+      params.push({ name: (pat?.text || '').replace(/^\.\.\./, '...'), type: shortType(childField(p, 'type')?.text) });
+    }
+    const sig = { name, params, returns: shortType(childField(m, 'return_type')?.text), access: tsAccess(m, name) };
+    if (m.type === 'abstract_method_signature') sig.abstract = true;
+    if (m.children.some((c) => c.type === 'static')) sig.static = true;
+    out.push(sig);
+  }
+  return out;
+}
+
+// C#: the written modifier, else private for class members and public for interface ones.
+function csAccess(node, kind) {
+  for (const c of node.namedChildren) if (c.type === 'modifier' && /^(public|private|protected|internal)$/.test(c.text)) return c.text;
+  return kind === 'interface' ? 'public' : 'private';
+}
+
+function csSignatures(body, kind) {
+  const out = [];
+  if (!body) return out;
+  for (const m of collectShallow(body, 'method_declaration', ['declaration_list'])) {
+    const name = childField(m, 'name')?.text;
+    if (!name || out.length >= SIGNATURE_CAP) continue;
+    const params = [];
+    const list = childField(m, 'parameters');
+    if (list) for (const p of list.namedChildren) {
+      if (p.type !== 'parameter') continue;
+      params.push({ name: childField(p, 'name')?.text || '', type: shortType(childField(p, 'type')?.text) });
+    }
+    const returns = shortType((childField(m, 'returns') || childField(m, 'type'))?.text);
+    const sig = { name, params, returns, access: csAccess(m, kind) };
+    const mods = m.namedChildren.filter((c) => c.type === 'modifier').map((c) => c.text);
+    if (mods.includes('abstract') || kind === 'interface') sig.abstract = true;
+    if (mods.includes('static')) sig.static = true;
+    out.push(sig);
+  }
+  return out;
+}
+
+// Python: methods straight in the class body (decorated ones too); `self`/`cls` left out,
+// `_name` is private, dunders other than the listed ones are skipped.
+function pySignatures(body) {
+  const out = [];
+  if (!body) return out;
+  for (let m of body.namedChildren) {
+    let isStatic = false;
+    if (m.type === 'decorated_definition') {
+      isStatic = m.namedChildren.some((c) => c.type === 'decorator' && /staticmethod|classmethod/.test(c.text));
+      m = childField(m, 'definition') || m;
+    }
+    if (m.type !== 'function_definition') continue;
+    const name = childField(m, 'name')?.text;
+    if (!name || (/^__.*__$/.test(name)) || out.length >= SIGNATURE_CAP) continue;
+    const params = [];
+    const list = childField(m, 'parameters');
+    if (list) for (const p of list.namedChildren) {
+      const id = p.type === 'identifier' ? p : (childField(p, 'name') || firstOfType(p, 'identifier'));
+      if (!id || id.text === 'self' || id.text === 'cls') continue;
+      params.push({ name: id.text, type: shortType(childField(p, 'type')?.text) });
+    }
+    const returns = shortType(childField(m, 'return_type')?.text).replace(/^(['"])(.*)\1$/, '$2');
+    const sig = { name, params, returns, access: name.startsWith('_') ? 'private' : 'public' };
+    if (isStatic) sig.static = true;
+    out.push(sig);
+  }
+  return out;
+}
+
+// --- C++ member helpers --------------------------------------------------------
+
+const SIGNATURE_CAP = 40;   // methods kept per type
+const ENUM_VALUE_CAP = 30;  // enum values kept per enum
+// Wrappers whose target the holder does not own: the type inside is used, not owned.
+const CPP_SHARED_WRAPPERS = new Set(['shared_ptr', 'weak_ptr', 'span', 'string_view', 'reference_wrapper', 'observer_ptr', 'ComPtr']);
+
+// Every declarator of a member (`int x = 0, y;` has two).
+function cppDeclarators(m) {
+  const out = [];
+  for (let i = 0; i < m.childCount; i++) if (m.fieldNameForChild(i) === 'declarator') out.push(m.child(i));
+  return out;
+}
+
+// `Foo* Bar()` nests as pointer_declarator > function_declarator, so unwrap to find the
+// function_declarator rather than testing the outermost declarator's type. Without this
+// a pointer-returning method reads as a data member.
+function cppFunctionDeclarator(d) {
+  for (let cur = d, hops = 0; cur && hops < 4; hops++) {
+    if (cur.type === 'function_declarator') return cur;
+    // pointer_declarator exposes a `declarator` field; reference_declarator holds its
+    // inner declarator positionally, so fall back to the first *_declarator child.
+    let next = childField(cur, 'declarator');
+    if (!next) {
+      for (let i = 0; i < cur.namedChildCount; i++) {
+        const c = cur.namedChild(i);
+        if (c.type.endsWith('_declarator')) { next = c; break; }
+      }
+    }
+    cur = next;
+  }
+  return null;
+}
+
+// The name is the function_declarator's OWN declarator field. A deep search would find a
+// parameter's identifier first, since the method name is a field_identifier.
+function cppDeclaredName(fnDecl) {
+  const id = childField(fnDecl, 'declarator');
+  if (!id) return null;
+  if (id.type !== 'field_identifier' && id.type !== 'identifier' && id.type !== 'qualified_identifier') return null;
+  return id.text.split('::').pop();
+}
+
+// Pointer / reference marks a declarator adds in front of its name (`Foo* const& x` → '*&').
+function cppDeclaratorMarks(d) {
+  let marks = '';
+  for (let cur = d, hops = 0; cur && hops < 6; hops++) {
+    if (cur.type === 'pointer_declarator' || cur.type === 'abstract_pointer_declarator') marks += '*';
+    else if (cur.type === 'reference_declarator' || cur.type === 'abstract_reference_declarator') marks += cur.text.trimStart().startsWith('&&') ? '&&' : '&';
+    else if (cur.type === 'function_declarator' || cur.type === 'field_identifier' || cur.type === 'identifier') break;
+    let next = childField(cur, 'declarator');
+    if (!next) for (let i = 0; i < cur.namedChildCount; i++) { const c = cur.namedChild(i); if (c.type.endsWith('_declarator')) { next = c; break; } }
+    cur = next;
+  }
+  return marks;
+}
+
+// A type as written, short: `const std::vector<Foo>&` → `vector<Foo>&`. No `std::`, no
+// const, whitespace collapsed.
+function cppTypeText(typeNode, declarator) {
+  if (!typeNode) return '';
+  const t = typeNode.text.replace(/\bstd::/g, '').replace(/\s+/g, ' ').trim();
+  return t + (declarator ? cppDeclaratorMarks(declarator) : '');
+}
+
+// Parameters as { name, type }; a defaulted one keeps its type, a pack reads `...`.
+function cppParams(fnDecl) {
+  const list = childField(fnDecl, 'parameters');
+  const out = [];
+  if (!list) return out;
+  for (let i = 0; i < list.namedChildCount; i++) {
+    const p = list.namedChild(i);
+    if (p.type === 'variadic_parameter_declaration' || p.type === 'variadic_parameter') { out.push({ name: '...', type: '' }); continue; }
+    if (p.type !== 'parameter_declaration' && p.type !== 'optional_parameter_declaration') continue;
+    const d = childField(p, 'declarator');
+    const id = d ? (d.type === 'identifier' ? d : firstOfType(d, 'identifier')) : null;
+    out.push({ name: id ? id.text : '', type: cppTypeText(childField(p, 'type'), d) });
+  }
+  return out;
+}
+
+// The named types a member's type mentions, wrappers left out (`unique_ptr<codec::IEncoder>`
+// → ['IEncoder']), and whether the holder owns them: a value, unique_ptr, optional or a
+// container of values owns; a pointer, reference or shared handle only uses.
+function cppTypeRefs(typeNode, declarator) {
+  const types = [];
+  let owns = true;
+  if (declarator && /[*&]/.test(cppDeclaratorMarks(declarator))) owns = false;
+  if (!typeNode) return { types, owns };
+  for (const d of descendants(typeNode)) {
+    if (d.type === 'abstract_pointer_declarator' || d.type === 'abstract_reference_declarator') owns = false;
+    if (d.type !== 'type_identifier') continue;
+    const parent = d.parent;
+    const isTemplateName = parent && parent.type === 'template_type' && childField(parent, 'name')?.id === d.id;
+    if (isTemplateName && CPP_SHARED_WRAPPERS.has(d.text)) { owns = false; continue; }
+    // A std:: name (`std::vector`, `std::string`) is a wrapper or a library type, not a project one.
+    const holder = isTemplateName ? parent.parent : parent;
+    const isStd = holder && holder.type === 'qualified_identifier' && childField(holder, 'scope')?.text === 'std';
+    if (isStd || types.includes(d.text)) continue;
+    types.push(d.text);
+  }
+  return { types, owns };
+}
+
+// The type a base-list entry names, without scope or template arguments.
+function cppTypeHead(node) {
+  if (node.type === 'type_identifier') return node.text;
+  if (node.type === 'template_type' || node.type === 'qualified_identifier') {
+    const name = childField(node, 'name');
+    return name ? cppTypeHead(name) : null;
+  }
+  return null;
+}
+
+// The enclosing namespaces of a node, outermost first: `flow::codec`. Anonymous ones are skipped.
+function cppNamespaceOf(node) {
+  const parts = [];
+  for (let a = node.parent; a; a = a.parent) {
+    if (a.type !== 'namespace_definition') continue;
+    const n = childField(a, 'name');
+    if (n) parts.unshift(n.text.replace(/\s+/g, ''));
+  }
+  return parts.join('::');
+}
+
 // --- per-language extractors -------------------------------------------------
 // Each returns { classes, exports, imports }. `text` is the full file source.
 // Call edges are NOT produced here — extractCalls() (below) walks the same tree
@@ -238,7 +464,9 @@ const EXTRACTORS = {
             }
           }
         }
-        classes.push(mk(name, 'class', { extends: bases, fields }));
+        const signatures = pySignatures(body);
+        const methods = signatures.filter((m) => m.access === 'public').map((m) => m.name);
+        classes.push({ ...mk(name, 'class', { extends: bases, fields, methods }), signatures });
         exports.push({ name });
       }
     }
@@ -471,77 +699,85 @@ const EXTRACTORS = {
         const p = childField(n, 'path');
         if (p) imports.push(p.text.replace(/^["<]|[">]$/g, ''));
       }
+      // `enum class Preset { Fast, Quality };` (a bare `enum Foo x;` use has no body).
+      if (n.type === 'enum_specifier') {
+        const name = childField(n, 'name')?.text;
+        const body = childField(n, 'body');
+        if (!name || !body) continue;
+        const values = [];
+        for (let i = 0; i < body.namedChildCount && values.length < ENUM_VALUE_CAP; i++) {
+          const e = body.namedChild(i);
+          if (e.type === 'enumerator') { const id = childField(e, 'name')?.text; if (id) values.push(id); }
+        }
+        classes.push({ ...mk(name, 'enum', { namespace: cppNamespaceOf(n) }), values });
+        exports.push({ name });
+      }
       if (n.type === 'class_specifier' || n.type === 'struct_specifier') {
         const name = childField(n, 'name')?.text;
-        if (!name) continue;
+        // A forward declaration (`class Foo;`) has no body and is not a definition.
+        if (!name || !childField(n, 'body')) continue;
+        // Base heads only: `public std::enable_shared_from_this<A>` names enable_shared_from_this, not A.
         const ext = [];
-        const base = firstOfType(n, 'base_class_clause');
-        if (base) for (const t of collectShallow(base, 'type_identifier', ['field_declaration_list'])) ext.push(t.text);
-        // `Foo* Bar()` nests as pointer_declarator > function_declarator, so unwrap to find the
-        // function_declarator rather than testing the outermost declarator's type. Without this
-        // a pointer-returning method reads as a data member.
-        const asFunctionDeclarator = (d) => {
-          for (let cur = d, hops = 0; cur && hops < 4; hops++) {
-            if (cur.type === 'function_declarator') return cur;
-            // pointer_declarator exposes a `declarator` field; reference_declarator holds its
-            // inner declarator positionally, so fall back to the first *_declarator child.
-            let next = childField(cur, 'declarator');
-            if (!next) {
-              for (let i = 0; i < cur.namedChildCount; i++) {
-                const c = cur.namedChild(i);
-                if (c.type.endsWith('_declarator')) { next = c; break; }
-              }
-            }
-            cur = next;
-          }
-          return null;
-        };
-        const fields = [];
-        const body = childField(n, 'body') || firstOfType(n, 'field_declaration_list');
-        if (body) for (const fd of collectShallow(body, 'field_declaration', ['field_declaration_list'])) {
-          const decl = childField(fd, 'declarator');
-          // Method vs data member.
-          if (asFunctionDeclarator(decl)) continue;
-          const fid = decl && decl.type === 'field_identifier' ? decl : firstOfType(fd, 'field_identifier');
-          const type = childField(fd, 'type')?.text || '';
-          if (fid && fid.type === 'field_identifier') fields.push({ name: fid.text, type });
-        }
-        // Public methods are part of a C++ type's contract, so they belong in `exports` (the
-        // symbol index and the visualiser's project-symbol set both read it) and in `methods`
-        // (the registry that upgrades a call edge to `Type.method`). Access runs top-down from
-        // the kind's default until an access_specifier flips it, so walk members in order
-        // rather than collecting them, and carry access across preproc branches, which is
-        // where platform-gated members live.
-        const methods = [];
+        const base = n.namedChildren.find((c) => c.type === 'base_class_clause');
+        if (base) for (const b of base.namedChildren) { const head = cppTypeHead(b); if (head) ext.push(head); }
+        const body = childField(n, 'body');
+        // One ordered walk of the members: access runs top-down from the kind's default until
+        // an access_specifier flips it, and carries across preproc branches, where
+        // platform-gated members live. Public method names go to `methods` (the registry that
+        // upgrades a call edge to `Type.method`) and to `exports`; every method also gets a
+        // signature, and every data member its access, ownership and named types.
+        const fields = [], methods = [], signatures = [];
+        let pureCount = 0, methodCount = 0;
         if (body) {
-          // The name is the function_declarator's OWN declarator field. A deep search would
-          // find a parameter's identifier first, since the method name is a field_identifier.
-          const declaredName = (fnDecl) => {
-            const id = childField(fnDecl, 'declarator');
-            if (!id) return null;
-            if (id.type !== 'field_identifier' && id.type !== 'identifier' && id.type !== 'qualified_identifier') return null;
-            return id.text.split('::').pop();
-          };
-          let isPublic = n.type === 'struct_specifier';
+          let access = n.type === 'struct_specifier' ? 'public' : 'private';
           const walkMembers = (parent) => {
             for (let i = 0; i < parent.namedChildCount; i++) {
-              const m = parent.namedChild(i);
-              if (m.type === 'access_specifier') { isPublic = /public/.test(m.text); continue; }
+              let m = parent.namedChild(i);
+              if (m.type === 'access_specifier') { access = m.text.replace(/\s*:$/, '').trim(); continue; }
               if (m.type.startsWith('preproc_')) { walkMembers(m); continue; }
               // A nested type's members are its own surface, not this one's.
               if (m.type === 'class_specifier' || m.type === 'struct_specifier') continue;
-              if (m.type !== 'function_definition' && m.type !== 'field_declaration') continue;
-              const fnDecl = asFunctionDeclarator(childField(m, 'declarator'));
-              if (!fnDecl || !isPublic) continue;
-              const mName = declaredName(fnDecl);
-              // Constructors and the destructor carry the type's name, already exported as the type.
-              if (!mName || mName === name || mName === `~${name}` || methods.includes(mName)) continue;
-              methods.push(mName);
+              if (m.type === 'template_declaration') m = m.namedChildren.find((c) => c.type === 'function_definition' || c.type === 'field_declaration' || c.type === 'declaration') || m;
+              if (m.type !== 'function_definition' && m.type !== 'field_declaration' && m.type !== 'declaration') continue;
+              const declarators = cppDeclarators(m);
+              const fnDecl = declarators.length ? cppFunctionDeclarator(declarators[0]) : null;
+              if (fnDecl) {
+                const mName = cppDeclaredName(fnDecl);
+                // Constructors and the destructor carry the type's name, already exported as the type.
+                if (!mName || mName === name || mName === `~${name}`) continue;
+                const isPure = m.type === 'field_declaration' && childField(m, 'default_value')?.text === '0';
+                methodCount++;
+                if (isPure) pureCount++;
+                if (access === 'public' && !methods.includes(mName)) methods.push(mName);
+                if (signatures.length < SIGNATURE_CAP) {
+                  const sig = { name: mName, params: cppParams(fnDecl), returns: cppTypeText(childField(m, 'type'), declarators[0]), access };
+                  if (isPure) sig.abstract = true;
+                  if (m.namedChildren.some((c) => c.type === 'storage_class_specifier' && c.text === 'static')) sig.static = true;
+                  signatures.push(sig);
+                }
+                continue;
+              }
+              if (m.type !== 'field_declaration') continue;
+              const typeNode = childField(m, 'type');
+              for (const d of declarators) {
+                const fid = d.type === 'field_identifier' ? d : firstOfType(d, 'field_identifier');
+                if (!fid) continue;
+                const field = { name: fid.text, type: typeNode?.text || '', access };
+                const info = cppTypeRefs(typeNode, d);
+                if (info.types.length) field.types = info.types;
+                field.owns = info.owns;
+                fields.push(field);
+              }
             }
           };
           walkMembers(body);
         }
-        classes.push(mk(name, n.type === 'struct_specifier' ? 'struct' : 'class', { extends: ext, fields, methods }));
+        // A type whose every method is pure virtual and that holds no data is an interface;
+        // one with some pure virtuals is abstract.
+        const isInterface = pureCount > 0 && pureCount === methodCount && fields.length === 0;
+        const attributes = !isInterface && pureCount > 0 ? ['abstract'] : [];
+        const kind = isInterface ? 'interface' : n.type === 'struct_specifier' ? 'struct' : 'class';
+        classes.push({ ...mk(name, kind, { extends: ext, fields, methods, namespace: cppNamespaceOf(n), attributes }), signatures });
         exports.push({ name });
         for (const mName of methods) exports.push({ name: mName });
       }
@@ -603,7 +839,7 @@ const EXTRACTORS = {
           }
         }
       }
-      if (n.type === 'class_declaration' || n.type === 'interface_declaration') {
+      if (n.type === 'class_declaration' || n.type === 'abstract_class_declaration' || n.type === 'interface_declaration') {
         const nameNode = childField(n, 'name') || firstOfType(n, 'type_identifier');
         const name = nameNode?.text;
         if (!name) continue;
@@ -634,21 +870,23 @@ const EXTRACTORS = {
         const fields = [];
         const body = firstOfType(n, kind === 'interface' ? 'interface_body' : 'class_body');
         if (body) for (const fd of collectShallow(body, 'public_field_definition', ['class_body', 'statement_block'])) {
-          const id = firstOfType(fd, 'property_identifier');
+          const id = firstOfType(fd, 'property_identifier') || firstOfType(fd, 'private_property_identifier');
           const ann = firstOfType(fd, 'type_annotation');
           const ty = ann ? (firstOfType(ann, 'type_identifier')?.text || firstOfType(ann, 'predefined_type')?.text || '') : '';
-          if (id) fields.push({ name: id.text, type: ty });
+          if (id) fields.push(withTypes({ name: id.text, type: ty, access: tsAccess(fd, id.text) }, ann, 'type_identifier'));
         }
         // interface members are property_signature, not public_field_definition.
         if (kind === 'interface' && body) for (const ps of collectShallow(body, 'property_signature', ['interface_body'])) {
           const id = firstOfType(ps, 'property_identifier');
           const ann = firstOfType(ps, 'type_annotation');
           const ty = ann ? (firstOfType(ann, 'type_identifier')?.text || firstOfType(ann, 'predefined_type')?.text || '') : '';
-          if (id && !fields.some((f) => f.name === id.text)) fields.push({ name: id.text, type: ty });
+          if (id && !fields.some((f) => f.name === id.text)) fields.push(withTypes({ name: id.text, type: ty, access: 'public' }, ann, 'type_identifier'));
         }
         // Methods (087 cross-file registry): method_definition (class) / method_signature (interface).
         const methods = methodNamesIn(body, ['method_definition', 'method_signature'], ['property_identifier']);
-        classes.push(mk(name, kind, { extends: ext, implements: impl, fields, methods }));
+        const signatures = tsSignatures(body);
+        const attributes = n.type === 'abstract_class_declaration' ? ['abstract'] : [];
+        classes.push({ ...mk(name, kind, { extends: ext, implements: impl, fields, methods, attributes }), signatures });
         if (isExported(n)) exportNames.add(name);
       }
       // Exported functions / consts / enums / type aliases — name-only exports.
@@ -748,19 +986,25 @@ const EXTRACTORS = {
           const ty = childField(vd, 'type')?.text || '';
           const decl = firstOfType(vd, 'variable_declarator');
           const fn = decl ? (childField(decl, 'name')?.text || firstOfType(decl, 'identifier')?.text) : null;
-          if (fn) fields.push({ name: fn, type: stripGenericTail(ty) });
+          if (fn) fields.push(withTypes({ name: fn, type: stripGenericTail(ty), access: csAccess(fd, kind) }, childField(vd, 'type'), 'identifier'));
         }
         for (const pd of collectShallow(body, 'property_declaration', ['declaration_list'])) {
           const fn = childField(pd, 'name')?.text;
           const ty = childField(pd, 'type')?.text || '';
-          if (fn) fields.push({ name: fn, type: stripGenericTail(ty) });
+          if (fn) fields.push(withTypes({ name: fn, type: stripGenericTail(ty), access: csAccess(pd, kind) }, childField(pd, 'type'), 'identifier'));
         }
       }
-      // Methods (087 cross-file registry): method_declaration in the declaration_list.
-      const methods = methodNamesIn(body, ['method_declaration'], ['identifier']);
-      classes.push(mk(name, kind, kind === 'interface' || kind === 'enum'
+      // Methods (087 cross-file registry): method_declaration in the declaration_list, by
+      // its name field (the first identifier is the return type when that is a class).
+      const methods = body ? collectShallow(body, 'method_declaration', ['declaration_list']).map((m) => childField(m, 'name')?.text).filter(Boolean) : [];
+      const extra = { signatures: csSignatures(body, kind) };
+      if (kind === 'enum') {
+        const list = childField(n, 'body') || firstOfType(n, 'enum_member_declaration_list');
+        extra.values = list ? collectShallow(list, 'enum_member_declaration', []).map((e) => childField(e, 'name')?.text).filter(Boolean).slice(0, ENUM_VALUE_CAP) : [];
+      }
+      classes.push({ ...mk(name, kind, kind === 'interface' || kind === 'enum'
         ? { extends: ext, fields, namespace: ns, attributes, methods }
-        : { extends: ext, implements: impl, fields, namespace: ns, attributes, methods }));
+        : { extends: ext, implements: impl, fields, namespace: ns, attributes, methods }), ...extra });
       exports.push({ name });
     }
     return { classes, exports, imports };
@@ -1383,7 +1627,7 @@ export async function extractWithTreeSitter(text, lang) {
     parsers.set(lang, parser);
   }
   let tree;
-  try { tree = parser.parse(text); } catch { return null; }
+  try { tree = parser.parse(lang === 'cpp' ? blankMacros(text) : text); } catch { return null; }
   if (!tree) return null;
   try {
     walked = indexTree(tree.rootNode);
@@ -1392,6 +1636,17 @@ export async function extractWithTreeSitter(text, lang) {
     walked = null;
     tree.delete(); // WASM memory is not garbage-collected
   }
+}
+
+// Macros the grammar can't see through, blanked with spaces so rows and columns stay put:
+// an export macro between the keyword and the name (`class SPDLOG_API sink {`, read as a
+// class named SPDLOG_API) and a bare macro line (`SPDLOG_NAMESPACE_BEGIN`, which turns the
+// next class into a function). A bare line right before `}` is kept: it's an enum's last value.
+function blankMacros(text) {
+  return text
+    .replace(/\b(class|struct)(\s+)([A-Z][A-Z0-9_]{2,})(?=\s+[A-Za-z_]\w*\s*(?:final\s*)?[:{])/g,
+      (_, kw, ws, macro) => kw + ws + ' '.repeat(macro.length))
+    .replace(/^([ \t]*)([A-Z][A-Z0-9_]{2,})([ \t]*)$(?!\s*\})/gm, (_, a, macro, b) => a + ' '.repeat(macro.length) + b);
 }
 
 // One parser per grammar, reused across files.

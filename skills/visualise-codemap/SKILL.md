@@ -1,6 +1,6 @@
 ---
 name: visualise-codemap
-description: "Render .claude/codemap.md into a UML-heavy document — layered module map, per-module class/file graphs, cross-module relations, call graphs, sequence diagrams — written to .claude/codemap.diagrams.md and the vault, plus a clickable map page (.claude/codemap.html). Consumes the existing codemap, never rescans. Use on /visualise-codemap or \"diagram the codemap\"."
+description: "Render .claude/codemap.md into a UML-heavy document — module map, class/file graphs, call graphs, sequence diagrams — written to .claude/codemap.diagrams.md and the vault, plus a clickable map page (.claude/codemap.html) and, on request, an architecture page. Consumes the existing codemap, never rescans. Use on /visualise-codemap or \"diagram the codemap\"."
 disable-model-invocation: true
 ---
 
@@ -42,7 +42,7 @@ Per-project tuning (caps, skip patterns, renderer, vault layout) lives under the
 2. **Source codemap.** `<root>/.claude/codemap.md`. Required. If missing, instruct the user to run `/update-codemap` first and stop.
 3. **Module-level dependency adjacency.** Parsed from `## Dependencies`. Accepts both weighted (`bar/ (12)`) and legacy bare (`bar/`) forms; legacy entries are treated as weight 1. If absent, module-edges are synthesised from `## File deps` (every file→file edge whose endpoints live in different top-level modules contributes weight 1). Notes line surfaces the synthesis fallback if the section is missing.
 4. **File-level dependency adjacency.** Parsed from `## File deps` (file→file edges, written by `update-codemap` from v2 onward). If absent, per-module file graphs render nodes only and a Notes line tells the user to re-run `/update-codemap` to enrich.
-5. **Class graph.** Parsed from `## Class graph` — block-per-class with `kind: Name in path`, plus indented `namespace`, `extends`, `implements`, `attributes`, and `fields: name: Type ; name: Type` (using ` ; ` separator). Drives the per-module class diagrams and the cross-module class relations diagram. If absent, both class-diagram sections are omitted silently — no Notes line, since not every project has a meaningful OO surface.
+5. **Class graph.** Parsed from `## Class graph` — block-per-class with `kind: Name in path`, plus indented `namespace`, `extends`, `implements`, `attributes`, and `fields: name: Type ; name: Type` (using ` ; ` separator). Drives the per-module class diagrams and the cross-module class relations diagram. With `.claude/codemap.json`, boxes show fields (`+ - # ~`), method signatures (abstract `*`, static `$`) and enum values. Arrows: extends `<|--`, implements `<|..`, owns `*--` (C++ value or `unique_ptr`), uses `-->` (pointer, reference, shared), has `o--` (language doesn't say). A related class outside the diagram is a stub box. If absent, both class-diagram sections are omitted silently — no Notes line, since not every project has a meaningful OO surface.
 6. **Per-project visualize config.** Parsed from `<root>/.claude/codemap.config.md` → `## Visualize` section. See the [Visualize config](#visualize-config) reference below.
 7. **Obsidian vault path.** `<ProjectFolder>` matches an existing `Projects/<Name>/` subfolder, else derives from the project name (alias several repos onto one folder via `--project-folder`), else ask once.
 
@@ -90,6 +90,10 @@ A short reading order for someone new to the code. Run it when the user asks for
 3. `node "$SKILL_DIR/tour.mjs" render [--codetour]` checks the stops (each file is in the codemap, the line is within it, every stop has a `why`) and writes `.claude/codemap.tour.md`. With `--codetour` it also writes `.tours/codemap.tour` for the VS Code CodeTour extension. Ask before writing it, because `.tours/` sits in the repo, not under `.claude/`.
 4. Run the script again. The map page gets a Tour button: each stop opens its file in the graph and panel, with Previous, Next and the full list.
 
+## Architecture page
+
+On `/visualise-codemap --doc`, or when the user asks for an architecture page or doc: a reading page with the system at a glance, layers, and one section per part with curated class diagrams and captions. `architecture.mjs` drafts it from `codemap.json` and checks it; you read the code and write it. Follow [architecture-doc.md](architecture-doc.md).
+
 ## Visualize config
 
 `.claude/codemap.config.md` `## Visualize` section. All keys optional; absent keys fall back to defaults.
@@ -108,17 +112,6 @@ A short reading order for someone new to the code. Run it when the user asks for
 - page-code-mb: 3
 ```
 
-**Key reference:**
-
-- `skip: <glob>` — gitignore-style glob. Modules and files matched are excluded from the Structure tree, Module map, per-module File graphs, Class diagrams, and Files lists. The source `codemap.md` is **not** modified; the file remains indexed for AI consumption. Use this to hide noise from diagrams without losing it from the textual codemap (e.g. third-party generated code that's already tagged `## Vendored` in the source codemap but still adds clutter to the diagrams). Multiple `skip:` bullets allowed.
-- `l1-edge-cap: <int>` — top-N outgoing module edges per source on the Module map. Default `8`. Overflow renders as a single `(+K more)` dashed node.
-- `l2-file-cap: <int>` — max files per module File graph. Default `40`. Files ranked by edge degree; overflow noted in italics below the diagram.
-- `l2-edge-cap: <int>` — max edges per module File graph. Default `80`. Intra-module edges emitted first, then outbound.
-- `class-method-cap: <int>` — max method-shaped exports rendered per class in Class diagrams. Default `6`. Only applies when the file contains exactly one class (otherwise methods would be misattributed across siblings). Fields are separately capped at 8 (not configurable).
-- `renderer: elk | dagre` — Mermaid flowchart renderer. Default `elk`. ELK handles dense / layered graphs much better than dagre; switch to `dagre` only if your Mermaid environment lacks ELK support.
-- `split-per-module: true | false` — vault output layout. Default `true`. See §6 above.
-- `page-code-mb: <number>` — file text held by the map page for code snippets. Default `3`. `0` leaves code out (smaller page, no snippets).
-
-Glob semantics match the `## Skip` and `## Vendored` sections in `update-codemap` — same parser, same rules.
+Each key is explained in [reference.md](reference.md#visualize-config-keys).
 
 More in [reference.md](reference.md): What visualise-codemap does NOT do, limits (v1), relationship to other skills.

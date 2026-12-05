@@ -1,20 +1,24 @@
 #!/usr/bin/env node
 // Measured alignment: find edges that are almost, but not exactly, on the same line.
 //
-//   node align.mjs <boxes.json> [--tol 3]          boxes from your own capture (see probe)
-//   node align.mjs --url <url> [--width 1280] [--tol 3] [--out boxes.json]
+//   node align.mjs <boxes.json> [--tol 3] [--sizes sizes.json]   from your own capture (see probe, sizeProbe)
+//   node align.mjs --url <url> [--width 1280] [--tol 3] [--out boxes.json] [--min-text 11] [--min-target 24]
 //
 // A 1-3px miss is what a reader sees as "off" without knowing why; exact lines and
 // clear gaps are fine. Only boxes in the same column (left, right, center x) or the
 // same row (top, bottom, center y) are compared, and never a box with one it contains.
 // Text is measured by its ink (the text's own box), not its element's padding box.
-// Exit 1 when a near miss is found. From pritamux/gridlines probe.js (MIT, read 2026-11-23).
+// It also lists text and click targets under the size floor (ui-floor-sizes): text under 11px,
+// targets under 24x24px with less than 24px clear around them (WCAG 2.2 target size).
+// Exit 1 when a near miss or an undersized item is found. From pritamux/gridlines probe.js (MIT, read 2026-11-23).
 
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_TOL = 3;
+const MIN_TEXT = 11;
+const MIN_TARGET = 24;
 // Under this, a gap is subpixel rounding, not a miss.
 const EXACT = 0.75;
 const MAX_BOXES = 1500;
@@ -156,6 +160,87 @@ export function nearMisses(boxes, tol = DEFAULT_TOL) {
   return [...found.values()].sort((a, b) => b.members - a.members || Math.abs(a.offset) - Math.abs(b.offset));
 }
 
+// Runs in the page: page.evaluate(sizeProbe). Self-contained on purpose. Items:
+// { sel, kind: 'target' | 'text', text, x, y, w, h, px? }. A link inside a sentence is not a
+// target (WCAG exempts it); a control inside a <label> is measured as the label.
+export function sizeProbe(max = 1500) {
+  const CLICK = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=checkbox],[role=radio],[role=switch],[role=menuitem],[role=option],[tabindex]:not([tabindex="-1"])';
+  const name = (el) => {
+    let s = el.tagName.toLowerCase();
+    if (el.id) return `${s}#${el.id}`;
+    const cls = [...el.classList].slice(0, 2);
+    return cls.length ? `${s}.${cls.join('.')}` : s;
+  };
+  const shown = (el, r) => {
+    if (r.width < 1 || r.height < 1) return false;
+    for (let e = el; e && e !== document.body; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+      if (/^inset\((50|100)%\)$/.test(cs.clipPath) || /^rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)$/.test(cs.clip)) return false;
+    }
+    return true;
+  };
+  const inSentence = (el) => el.tagName === 'A' && getComputedStyle(el).display === 'inline'
+    && [...el.parentElement.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+  const out = [];
+  const seen = new Set();
+  for (const el of document.body.querySelectorAll(CLICK)) {
+    if (out.length >= max) break;
+    if (inSentence(el)) continue;
+    const target = el.closest('label') ?? el;
+    if (seen.has(target)) continue;
+    seen.add(target);
+    const r = target.getBoundingClientRect();
+    if (!shown(target, r)) continue;
+    out.push({ sel: name(target), kind: 'target', text: (target.innerText || target.getAttribute('aria-label') || '').trim().slice(0, 30), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+  }
+  for (const el of document.body.querySelectorAll('*')) {
+    if (out.length >= max) break;
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE'].includes(el.tagName)) continue;
+    const text = [...el.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
+    if (!text.length) continue;
+    const r = el.getBoundingClientRect();
+    if (!shown(el, r)) continue;
+    out.push({ sel: name(el), kind: 'text', text: text.map((n) => n.textContent.trim()).join(' ').slice(0, 30), px: parseFloat(getComputedStyle(el).fontSize), x: r.left + scrollX, y: r.top + scrollY, w: r.width, h: r.height });
+  }
+  return out;
+}
+
+// Distance from a point to a box; 0 inside it.
+const distance = (px, py, b) => Math.hypot(Math.max(b.x - px, 0, px - (b.x + b.w)), Math.max(b.y - py, 0, py - (b.y + b.h)));
+
+/**
+ * Items under the size floor: [{ sel, text, kind, size, min }].
+ * A target under `minTarget` passes when a circle of that diameter on its center reaches no
+ * other target and no other small target's circle (the WCAG 2.2 spacing exception).
+ */
+export function smallSizes(items, { minText = MIN_TEXT, minTarget = MIN_TARGET } = {}) {
+  const out = [];
+  const targets = items.filter((i) => i.kind === 'target');
+  const small = targets.filter((t) => Math.min(t.w, t.h) < minTarget - 0.5);
+  const centre = (t) => [t.x + t.w / 2, t.y + t.h / 2];
+  const r = minTarget / 2;
+  for (const t of small) {
+    const [cx, cy] = centre(t);
+    // A target that holds another (a focusable list around its options) is a container, not a neighbor.
+    const near = (o) => o !== t && !contains(o, t) && !contains(t, o);
+    const crowded = targets.some((o) => near(o) && distance(cx, cy, o) < r)
+      || small.some((o) => near(o) && Math.hypot(cx - centre(o)[0], cy - centre(o)[1]) < minTarget);
+    if (crowded) out.push({ sel: t.sel, text: t.text, kind: 'target', size: `${Math.round(t.w)}x${Math.round(t.h)}px`, min: `${minTarget}px` });
+  }
+  for (const t of items) {
+    if (t.kind === 'text' && t.px < minText - 0.05) out.push({ sel: t.sel, text: t.text, kind: 'text', size: `${t.px}px`, min: `${minText}px` });
+  }
+  return out;
+}
+
+export function formatSizes(found) {
+  const lines = found.map((f) => `${f.kind === 'text' ? 'small text' : 'small target'}: ${f.sel}${f.text ? ` "${f.text}"` : ''} is ${f.size}, floor ${f.min}`);
+  const counts = new Map();
+  for (const l of lines) counts.set(l, (counts.get(l) ?? 0) + 1);
+  return [...counts].map(([l, n]) => (n > 1 ? `${l} (x${n})` : l));
+}
+
 // One line per distinct miss; repeats (the same icon in each row) get a count.
 export function format(misses) {
   const lines = misses.map((m) => `${m.edge}: ${m.outlier}${m.text ? ` "${m.text}"` : ''} is ${m.offset > 0 ? '+' : ''}${m.offset}px off ${m.at}px, where ${m.line} and ${m.members - 1} more sit`);
@@ -176,7 +261,7 @@ async function capture(url, width) {
   try {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     await page.goto(url, { waitUntil: 'networkidle' });
-    return await page.evaluate(probe, MAX_BOXES);
+    return { boxes: await page.evaluate(probe, MAX_BOXES), sizes: await page.evaluate(sizeProbe, MAX_BOXES) };
   } finally {
     await browser.close();
   }
@@ -192,16 +277,24 @@ async function main(args) {
   const url = flag(args, '--url');
   const file = args.find((a, i) => !a.startsWith('--') && !String(args[i - 1]).startsWith('--'));
   if (!url && !file) {
-    console.error('usage: align.mjs <boxes.json> [--tol 3] | --url <url> [--width 1280] [--out boxes.json]');
+    console.error('usage: align.mjs <boxes.json> [--tol 3] [--sizes sizes.json] | --url <url> [--width 1280] [--out boxes.json] [--min-text 11] [--min-target 24]');
     process.exit(2);
   }
-  const boxes = url ? await capture(url, Number(flag(args, '--width', 1280))) : JSON.parse(readFileSync(file, 'utf8'));
-  if (url && flag(args, '--out')) writeFileSync(flag(args, '--out'), JSON.stringify(boxes, null, 2));
-  const misses = nearMisses(boxes, tol);
+  const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
+  const got = url ? await capture(url, Number(flag(args, '--width', 1280))) : { boxes: read(file), sizes: flag(args, '--sizes') ? read(flag(args, '--sizes')) : null };
+  if (url && flag(args, '--out')) writeFileSync(flag(args, '--out'), JSON.stringify(got.boxes, null, 2));
+  const misses = nearMisses(got.boxes, tol);
   const lines = format(misses);
   for (const line of lines) console.log(line);
-  console.log(`${boxes.length} boxes, ${lines.length} near misses (1-${tol}px)`);
-  if (misses.length) process.exitCode = 1;
+  console.log(`${got.boxes.length} boxes, ${lines.length} near misses (1-${tol}px)`);
+  let small = [];
+  if (got.sizes) {
+    small = smallSizes(got.sizes, { minText: Number(flag(args, '--min-text', MIN_TEXT)), minTarget: Number(flag(args, '--min-target', MIN_TARGET)) });
+    const sizeLines = formatSizes(small);
+    for (const line of sizeLines) console.log(line);
+    console.log(`${sizeLines.length} under the size floor`);
+  }
+  if (misses.length || small.length) process.exitCode = 1;
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {

@@ -381,18 +381,31 @@ Written beside `codemap.md` on every non-dry run, uncapped, deterministic (keys 
       "tests": ["<rel>"],          // the nearest (by import distance) 20 test files that reach this file (affected-tests.mjs reach)
       "testsTotal": 1556,          // only when more tests reach it than `tests` lists
       "refs": ["<rel>"], "referencedBy": ["<rel>"],   // References edges, when any
-      "commits": 4, "lastChange": "YYYY-MM-DD"   // git, last 90 days, when any
+      "commits": 4, "lastChange": "YYYY-MM-DD",  // git, last 90 days, when any
+      "churn": 310, "fixCommits": 2, "authors": 3,  // git, last 365 days: lines added + deleted, commits whose subject reads as a fix, distinct authors
+      "changesWith": [{ "file": "<rel>", "together": 6, "share": 0.4 }]  // files in >= 3 and >= 35% of this file's commits (365 days, commits over 30 files left out), top 8; when any
     }
   },
   "modules": { "<mod>/": {        // every module
     "manifest": "<rel>",            // when the module is a sub-project
     "projects": ["<dir>/"],         // when it stands for many sub-projects
     "dependsOn": { "<mod>/": 3 } } },
-  "classes": [{ "name", "kind", "file", "namespace", "extends", "implements", "attributes", "fields", "methods" }],
+  "classes": [{ "name", "kind", "file", "namespace", "extends", "implements", "attributes",
+    "fields": [{ "name", "type", "access", "types": ["<named type>"], "owns": true }],
+    "methods": ["<public method>"],
+    "signatures": [{ "name", "params": [{ "name", "type" }], "returns", "access", "abstract": true, "static": true }],
+    "values": ["<enum value>"] }],
   "calls": [{ "file": "<rel>", "caller": "<fn>", "callee": "<fn or Type.method>" }],
-  "callSequences": [{ "file": "<rel>", "caller": "<fn>", "callees": ["<fn>"] }]
+  "callSequences": [{ "file": "<rel>", "caller": "<fn>", "callees": ["<fn>"] }],
+  "ambiguousImports": { "count": 3, "examples": [{ "from": "<rel>", "target": "config.h", "candidates": ["<rel>"] }] }  // when any; first 50
 }
 ```
+
+`"git": { "activityDays": 90, "historyDays": 365 }` sits after `updated` when the project is in git.
+
+**Imports that match several files.** A bare include or module name that matches more than one file goes to the one in the importer's module, then the one sharing the longest folder path with the importer. When two are still equally near, there is no edge and the import is counted in `ambiguousImports`: a missing edge is safer than a wrong one between unrelated parts.
+
+Class members (AST languages C++, TS/JS, C#, Python): `signatures` lists up to 40 methods of any access (constructors and destructors left out), `values` up to 30 enum values. A field's `types` are the named types in its type (`unique_ptr<codec::IEncoder>` → `IEncoder`, `List<Bar>` → `List`, `Bar`), so a reader can link it to a project class. `owns` is C++ only: a value, `unique_ptr`, `optional` or a container of values owns; a pointer, reference or shared handle (`shared_ptr`, `weak_ptr`, `span`, `ComPtr`) only uses. C++ has one base list, so a base that is a project interface (every method pure virtual, no data) moves to `implements`; a class with some pure virtuals gets the `abstract` attribute. Export macros (`class FOO_API Name`) and bare macro lines (`FOO_NAMESPACE_BEGIN`) are blanked before parsing, and forward declarations are not types.
 
 `line`/`endLine` come from the AST outline (classes, functions, methods). An export or class the AST didn't place gets the line of its declaration found by text (a declaration keyword before the name, else the first mention); `endLine` is then absent, and so is `line` when the text never names it.
 

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { format, nearMisses, probe } from '../align.mjs';
+import { format, formatSizes, nearMisses, probe, sizeProbe, smallSizes } from '../align.mjs';
 
 const box = (sel, x, y, w, h, extra = {}) => ({ sel, kind: 'box', text: '', x, y, w, h, ...extra });
 
@@ -74,6 +74,46 @@ test('probe skips sr-only and 1px boxes and names repeated selectors by path', a
     const lines = format(nearMisses(boxes));
     assert.equal(lines.length, 1, lines.join('\n'));
     assert.match(lines[0], /^(top|bottom|center y): div\.row:nth-of-type\(2\) > span\.ico:nth-of-type\(3\) is \+2px off/);
+  } finally {
+    await browser.close();
+  }
+});
+
+const target = (sel, x, y, w, h) => ({ sel, kind: 'target', text: '', x, y, w, h });
+
+test('size floor: small text and crowded small targets are listed', () => {
+  const found = smallSizes([
+    { sel: 'span.badge', kind: 'text', text: '3', px: 10, x: 0, y: 0, w: 8, h: 12 },
+    { sel: 'p', kind: 'text', text: 'Body', px: 13, x: 0, y: 20, w: 40, h: 16 },
+    target('button.a', 0, 100, 16, 16), target('button.b', 18, 100, 16, 16),
+    target('button.ok', 0, 200, 80, 28),
+  ]);
+  assert.deepEqual(found.map((f) => [f.kind, f.sel]), [['target', 'button.a'], ['target', 'button.b'], ['text', 'span.badge']]);
+  assert.match(formatSizes(found)[2], /^small text: span\.badge "3" is 10px, floor 11px$/);
+});
+
+test('size floor: a small target with room around it passes; a container is not a neighbor', () => {
+  assert.deepEqual(smallSizes([target('a', 0, 0, 16, 16), target('b', 60, 0, 16, 16)]), []);
+  assert.deepEqual(smallSizes([target('ul.list', 0, 0, 200, 200), target('li.opt', 10, 10, 18, 18)]), []);
+  assert.deepEqual(smallSizes([{ sel: 'p', kind: 'text', text: 'x', px: 10, x: 0, y: 0, w: 1, h: 1 }], { minText: 10 }), []);
+});
+
+test('sizeProbe skips links in a sentence and measures a control by its label', async (t) => {
+  let chromium;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { return t.skip('playwright not installed'); }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<body style="margin:0;font:14px sans-serif">
+      <p>Read the <a href="/x">guide</a> first.</p>
+      <label style="display:block;padding:8px"><input type="checkbox"> Remember me</label>
+      <button style="width:16px;height:16px;padding:0">x</button><button style="width:16px;height:16px;padding:0">y</button>
+      <small style="font-size:9px">fine print</small></body>`);
+    const lines = formatSizes(smallSizes(await page.evaluate(sizeProbe, 500)));
+    assert.ok(!lines.some((l) => l.includes('guide')), 'inline link is exempt');
+    assert.ok(!lines.some((l) => l.includes('label') || l.includes('input')), 'checkbox measured by its label');
+    assert.equal(lines.filter((l) => l.startsWith('small target: button')).length, 2);
+    assert.ok(lines.some((l) => /small text: small "fine print" is 9px/.test(l)));
   } finally {
     await browser.close();
   }

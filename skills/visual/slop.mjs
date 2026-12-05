@@ -3,7 +3,7 @@
 // Code check for UI tells: the ones in contract-defaults.json that show in source (gradient text,
 // purple-blue gradients, glow, glass, bounce, reflex fonts, emoji icons, buzzword copy, made-up
 // stats) plus the ui-craft rules a grep can see (focus outline removed, transition: all, clickable
-// div, placeholder as label). Layout tells (card rows, centering, hierarchy) need eyes: the critic.
+// div, placeholder as label, native alert/confirm, OK / click here / oops copy). Layout tells (card rows, centering, hierarchy) need eyes: the critic.
 // No contract needed; a contract's `tells_off` is respected. No dependencies.
 //
 // Usage: node slop.mjs <repo> [paths...] [--since <ref>] [--json]
@@ -33,6 +33,8 @@ export const RULES = {
   'ui-int-no-transition-all': 'No `transition: all`; animate named properties.',
   'ui-int-real-controls': 'Buttons for actions, links for navigation; never a clickable div.',
   'ui-int-forms': 'Inputs have labels; a placeholder is not a label.',
+  'ui-int-alerts': 'No native alert() or confirm(): they cannot name the action. Show information inline; a confirm names its action.',
+  'ui-floor-copy': 'Buttons and links name their action (not "OK" or "Click here"); errors never say "Oops".',
 };
 
 // --- colors --------------------------------------------------------------------------------
@@ -91,6 +93,8 @@ const STATS = [
   /\bjoin\s+\d[\d,.]*\s*[kKmM+]*\s+(happy\s+)?(users|developers|teams|customers)\b/i,
 ];
 const PLACEHOLDER = /\blorem ipsum\b|\bacme (corp|inc)\b|\bjohn doe\b|\bjane doe\b/i;
+// A button that says OK, a "click here" link, an "Oops" error: in markup or a string.
+const VAGUE_COPY = />\s*(OK|Okay)\s*<\/(button|Button)\b|\bclick here\b|\b(oops|whoops|uh-oh)\b/i;
 const EMOJI = /(?![©®™↔-↙↩↪])\p{Extended_Pictographic}/u;
 const REFLEX = /\b(Inter|Roboto|Geist|Space Grotesk)\b/;
 
@@ -190,6 +194,8 @@ const DETECTORS = [
     test: (l, ctx) => ctx.markup && /<input\b[^>]*\bplaceholder=/i.test(l) && !/type=["'](hidden|submit|button)["']/.test(l)
       && !/aria-label(ledby)?=|\bid=/.test(l) && !/<label\b|aria-label/.test(ctx.content),
   },
+  { id: 'ui-int-alerts', kind: 'rule', test: (l, ctx) => ctx.shipped && !ctx.cssOnly && /(^|[^\w.$])(window\.)?(alert|confirm)\(\s*['"`]/.test(l) },
+  { id: 'ui-floor-copy', kind: 'rule', test: (l, ctx) => ctx.shipped && !ctx.cssOnly && VAGUE_COPY.test(l.replace(/(^|[^:])\/\/.*$/, '$1')) },
 ];
 
 const tellText = new Map(TELLS.map((t) => [t.id, t.tell]));

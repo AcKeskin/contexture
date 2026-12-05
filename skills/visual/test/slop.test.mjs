@@ -128,3 +128,17 @@ test('CLI exits 1 with findings, 0 when clean, 2 on a bad path', () => {
     assert.match(r.stderr, /usage/);
   }
 });
+
+test('vague copy and native dialogs are flagged, real labels are not', () => {
+  const ids = (file, text) => scanText(file, text).map((f) => f.id);
+  assert.deepEqual(ids('a.tsx', '<Button onClick={save}>OK</Button>'), ['ui-floor-copy']);
+  assert.deepEqual(ids('a.html', '<p>Oops! Try again.</p>'), ['ui-floor-copy']);
+  assert.deepEqual(ids('a.tsx', 'if (window.confirm(`Delete ${name}?`)) remove();'), ['ui-int-alerts']);
+  assert.deepEqual(ids('a.ts', 'alert("Saved");'), ['ui-int-alerts']);
+  assert.deepEqual(ids('a.tsx', '<Button onClick={remove}>Delete</Button>'), []);
+  assert.deepEqual(ids('a.ts', 'dialog.confirm(opts); showAlert(msg); const isOk = true;'), []);
+  assert.deepEqual(ids('a.css', '.oops { color: red; }'), [], 'css is not copy');
+  assert.deepEqual(ids('tests/a.test.ts', 'alert("x")'), [], 'tests are not shipped');
+  assert.deepEqual(ids('a.ts', 'const a = 1; // oops, click here later'), [], 'a trailing comment is not copy');
+  assert.deepEqual(ids('a.tsx', '<a href="https://x.dev">click here</a>'), ['ui-floor-copy'], 'a URL is not a comment');
+});

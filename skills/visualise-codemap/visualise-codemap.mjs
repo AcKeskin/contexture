@@ -13,6 +13,7 @@ import process from 'node:process';
 import { buildMapPage } from './map-page.mjs';
 import { readDiff, readSources } from './page-sources.mjs';
 import { readComponents, componentMermaid } from './components.mjs';
+import { classFromJson, renderClassDiagram, sanitizeClassName, sanitizeMermaidLabel, typeName } from './class-diagram.mjs';
 import { buildCanvas, slugify } from './canvas.mjs';
 
 const DEFAULTS = {
@@ -94,7 +95,7 @@ function fillFromJson(parsed, full) {
 // Big-module guards: at most this many sub-folder class diagrams per module (most types first),
 // types per class diagram (most related first), and files in a module's Files list.
 const CLASS_BUCKET_CAP = 20;
-const CLASS_PER_DIAGRAM_CAP = 40;
+const CLASS_PER_DIAGRAM_CAP = 25;
 const FILE_LIST_CAP = 300;
 
 // rel → its module: the group that lists it, else the longest module name prefixing it, else
@@ -105,13 +106,6 @@ function fileModules(parsed) {
   return (rel) => byFile.get(rel) || names.find((n) => rel.startsWith(n)) || topLevelOf(rel);
 }
 
-// A codemap.json class in the shape parseClassGraph returns.
-function classFromJson(c) {
-  return {
-    kind: c.kind, name: c.name, file: c.file, namespace: c.namespace || '',
-    extends: c.extends || [], implements: c.implements || [], attributes: c.attributes || [], fields: c.fields || [],
-  };
-}
 
 // Gitignore-style glob → regex. Mirrors codemap.mjs's configGlobToRegex.
 function configGlobToRegex(pattern) {
@@ -904,157 +898,6 @@ function renderFileGraph(group, parsed, cfg) {
   return { body: lines.join('\n'), stats: { intra: visibleIntra.length, outbound: visibleOutbound.length, files: visibleFiles.length } };
 }
 
-// ── Class diagram ────────────────────────────────────────────────────────────
-//
-// Render a Mermaid classDiagram for a set of in-scope classes. Inheritance and
-// implementation edges are only drawn when both endpoints are in scope. Field
-// composition edges (`o--`) draw to any class also in scope.
-function renderClassDiagram(classesInScope, allClassNames, cfg, opts = {}) {
-  if (!classesInScope.length) return null;
-
-  // Deduplicate classes by name — when the same simple name appears in multiple
-  // files (e.g. helper `StdioMcpClient` in several scripts), Mermaid merges them
-  // into one node anyway and duplicate field/method lines compound. Keep first.
-  const deduped = [];
-  const seenNames = new Set();
-  for (const c of classesInScope) {
-    if (seenNames.has(c.name)) continue;
-    seenNames.add(c.name);
-    deduped.push(c);
-  }
-  const inScopeNames = new Set(deduped.map((c) => c.name));
-
-  // Pre-pass: figure out which classes participate in relations or carry
-  // fields. Orphans (no relations, no fields) render as empty boxes that pad
-  // the diagram into a horizontal strip without adding information — drop them.
-  const participatesInRelation = new Set();
-  for (const c of deduped) {
-    const childId = c.name;
-    for (const ext of c.extends) {
-      const parent = stripGenerics(ext);
-      if (inScopeNames.has(parent)) { participatesInRelation.add(childId); participatesInRelation.add(parent); }
-    }
-    for (const iface of c.implements) {
-      const i = stripGenerics(iface);
-      if (inScopeNames.has(i)) { participatesInRelation.add(childId); participatesInRelation.add(i); }
-    }
-    for (const f of c.fields) {
-      const t = stripGenerics(f.type);
-      if (t && t !== c.name && inScopeNames.has(t)) { participatesInRelation.add(childId); participatesInRelation.add(t); }
-    }
-  }
-  // Methods are intentionally not rendered inside class boxes (see comment
-  // below), so "carrying structure" means having fields.
-  const hasFields = (c) => c.fields.length > 0;
-  const renderable = deduped.filter((c) => participatesInRelation.has(c.name) || hasFields(c));
-  if (!renderable.length) return null;
-
-  const lines = [];
-  lines.push('```mermaid');
-  lines.push('classDiagram');
-  // Top-to-bottom layout so inheritance hierarchies render parent-above-child
-  // instead of stretching horizontally into an unreadable strip.
-  lines.push('  direction TB');
-
-  for (const c of renderable) {
-    lines.push(`  class ${sanitizeClassName(c.name)} {`);
-    if (c.kind === 'interface') lines.push('    <<interface>>');
-    else if (c.kind === 'enum') lines.push('    <<enumeration>>');
-    else if (c.kind === 'struct') lines.push('    <<struct>>');
-    else if (c.kind === 'record') lines.push('    <<record>>');
-    const isAbstract = c.attributes.some((a) => /abstract/i.test(a)) ||
-      c.extends.some((e) => /^Abstract/.test(e));
-    if (isAbstract && c.kind === 'class') lines.push('    <<abstract>>');
-
-    // Fields — show up to 8, dedupe by name. Use Mermaid's canonical
-    // `name : Type` form (NOT `Type name` — older Mermaid versions in
-    // Obsidian's bundle reject the latter, silently dropping all
-    // subsequent relations).
-    const seenFields = new Set();
-    let fieldCount = 0;
-    for (const f of c.fields) {
-      if (seenFields.has(f.name)) continue;
-      seenFields.add(f.name);
-      const type = f.type ? sanitizeMermaidLabel(f.type) : '';
-      const name = sanitizeMermaidLabel(f.name);
-      lines.push(type ? `    +${name} : ${type}` : `    +${name}`);
-      fieldCount++;
-      if (fieldCount >= 8) break;
-    }
-
-    // Methods deliberately omitted from class boxes. They contain commas,
-    // parens, type references, and `@params`-style annotations that frequently
-    // break Mermaid's classDiagram parser — and when the parser bails, ALL
-    // subsequent relations vanish from the rendered output. Methods are still
-    // listed in the per-module Files block as exports; the class diagram's
-    // job is the *structure* (inheritance / implementation / composition).
-    lines.push('  }');
-  }
-
-  // Relations
-  const emittedEdges = new Set();
-  const renderableNames = new Set(renderable.map((c) => c.name));
-  function emit(line) {
-    if (emittedEdges.has(line)) return;
-    emittedEdges.add(line);
-    lines.push(line);
-  }
-
-  for (const c of renderable) {
-    const childId = sanitizeClassName(c.name);
-    for (const ext of c.extends) {
-      const parent = stripGenerics(ext);
-      if (!renderableNames.has(parent)) continue;
-      emit(`  ${sanitizeClassName(parent)} <|-- ${childId} : extends`);
-    }
-    for (const iface of c.implements) {
-      const i = stripGenerics(iface);
-      if (!renderableNames.has(i)) continue;
-      emit(`  ${sanitizeClassName(i)} <|.. ${childId} : implements`);
-    }
-    // Composition: field types that match an in-scope class.
-    const composed = new Set();
-    for (const f of c.fields) {
-      const t = stripGenerics(f.type);
-      if (!t || t === c.name) continue;
-      if (renderableNames.has(t) && !composed.has(t)) {
-        composed.add(t);
-        emit(`  ${childId} "1" o-- "1" ${sanitizeClassName(t)}`);
-      }
-    }
-  }
-
-  lines.push('```');
-  return lines.join('\n');
-}
-
-function stripGenerics(t) {
-  if (!t) return '';
-  // "List<Foo>" → "List"; "Mrtk3KnowledgeEntry" → "Mrtk3KnowledgeEntry".
-  // For composition we want the inner type; but C# generic params aren't carried
-  // through the codemap fields format (often it's just "List"), so we strip the
-  // outer wrapper and try both. Caller already passes wrapped form.
-  const m = t.match(/^([A-Za-z_][A-Za-z0-9_]*)/);
-  return m ? m[1] : t;
-}
-
-function sanitizeClassName(s) {
-  // Mermaid classDiagram doesn't accept non-identifier chars in class names.
-  return s.replace(/[^A-Za-z0-9_]/g, '_');
-}
-
-function sanitizeMermaidLabel(s) {
-  // Mermaid classDiagram is whitespace-sensitive around method signatures and
-  // breaks on `<`, `>`, backticks, newlines, and `@` (which it treats as the
-  // annotation/stereotype escape). Strip / substitute conservatively.
-  return s
-    .replace(/[`\n\r]/g, '')
-    .replace(/@/g, '')
-    .replace(/</g, '~')
-    .replace(/>/g, '~')
-    .trim();
-}
-
 // Cross-module class relations: extends/implements where the parent lives in a
 // different module than the child.
 function renderCrossModuleClassRelations(parsed) {
@@ -1073,7 +916,7 @@ function renderCrossModuleClassRelations(parsed) {
   for (const c of parsed.classes) {
     const fromMod = moduleOfClass.get(c.name);
     for (const ext of c.extends) {
-      const parent = stripGenerics(ext);
+      const parent = typeName(ext);
       const parentMod = moduleOfClass.get(parent);
       if (!parentMod || parentMod === fromMod) continue;
       declared.add(c.name);
@@ -1081,7 +924,7 @@ function renderCrossModuleClassRelations(parsed) {
       edges.push({ kind: 'extends', child: c.name, parent });
     }
     for (const iface of c.implements) {
-      const i = stripGenerics(iface);
+      const i = typeName(iface);
       const iMod = moduleOfClass.get(i);
       if (!iMod || iMod === fromMod) continue;
       declared.add(c.name);
@@ -1387,11 +1230,6 @@ function renderModuleSection(group, parsed, cfg, exportsByFile) {
       out.push(`Split by sub-folder — ${buckets.size} group${buckets.size === 1 ? '' : 's'} (Obsidian Mermaid struggles past ~${CLASS_DIAGRAM_SPLIT_THRESHOLD} classes per diagram). Relations across sub-folders surface in the *Cross-module class relations* section at the top of the codemap.`);
       out.push('');
 
-      // Build a quick lookup so each bucket can pull in parent classes
-      // referenced by its members (extends/implements) — without this, the
-      // IUnityMcpTool fan would disappear when split by sub-folder.
-      const classByName = new Map(classesInModule.map((c) => [c.name, c]));
-
       // A big module has thousands of folders: draw the ones with the most types.
       const sortedBuckets = [...buckets.entries()]
         .sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
@@ -1403,32 +1241,21 @@ function renderModuleSection(group, parsed, cfg, exportsByFile) {
         out.push('');
       }
       for (const [sub, all] of sortedBuckets) {
-        // Most-related types first, so inheritance survives the per-diagram cap.
-        const related = (c) => c.extends.length + c.implements.length + (c.fields || []).length;
+        // Most-related types first, counting what points at a type too, so bases and
+        // interfaces survive the per-diagram cap.
+        const inbound = new Map();
+        for (const c of all) for (const b of [...c.extends, ...c.implements]) inbound.set(typeName(b), (inbound.get(typeName(b)) || 0) + 2);
+        const related = (c) => c.extends.length + c.implements.length + (c.fields || []).length + (inbound.get(c.name) || 0);
         const classes = all.length > CLASS_PER_DIAGRAM_CAP
           ? [...all].sort((a, b) => related(b) - related(a) || a.name.localeCompare(b.name)).slice(0, CLASS_PER_DIAGRAM_CAP)
           : all;
-        // Pull in parents referenced by this bucket's classes so inheritance
-        // arrows render even when parent lives in a different sub-folder.
-        // Parent gets shown as a tiny stub in this diagram (its members appear
-        // properly in its own home-bucket diagram).
-        const extended = new Set(classes.map((c) => c.name));
-        for (const c of classes) {
-          for (const ext of c.extends) {
-            const parent = stripGenerics(ext);
-            if (classByName.has(parent)) extended.add(parent);
-          }
-          for (const iface of c.implements) {
-            const i = stripGenerics(iface);
-            if (classByName.has(i)) extended.add(i);
-          }
-        }
-        const allInDiagram = [...extended].map((n) => classByName.get(n)).filter(Boolean);
-        const cd = renderClassDiagram(allInDiagram, extended, cfg, { exportsByFile });
+        // A parent or member type in another sub-folder shows as a stub box (its members
+        // appear in its own diagram), so the arrow stays.
+        const cd = renderClassDiagram(classes, allClassNames, cfg, { exportsByFile });
         if (!cd) continue;
         out.push(`##### ${sub === '(root)' ? `${group.name} (module root)` : `${group.name}${sub}/`}`);
         out.push('');
-        out.push(`${all.length} type${all.length === 1 ? '' : 's'} in this sub-folder${all.length > classes.length ? ` (showing ${classes.length})` : ''}${allInDiagram.length > classes.length ? ` (+ ${allInDiagram.length - classes.length} referenced parent${allInDiagram.length - classes.length === 1 ? '' : 's'})` : ''}.`);
+        out.push(`${all.length} type${all.length === 1 ? '' : 's'} in this sub-folder${all.length > classes.length ? ` (showing ${classes.length})` : ''}.`);
         out.push('');
         out.push(cd);
         out.push('');

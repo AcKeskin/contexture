@@ -19,6 +19,8 @@ export function Hero() {
       <div className="backdrop-blur-md" /><div className="backdrop-blur-xl" />
       <div className="border-l-4 border-blue-500 shadow-2xl animate-bounce">Note</div>
       <div className="shadow-violet-500/50 bg-grid">Glow</div>
+      <button onClick={() => confirm('Delete this?') && remove()}>OK</button>
+      <p>Oops, something went wrong. <a href="/help">Click here</a></p>
     </section>
   );
 }
