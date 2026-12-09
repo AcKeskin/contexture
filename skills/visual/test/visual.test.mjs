@@ -130,6 +130,16 @@ test('the contract validates, and reports every problem at once', () => {
   assert.throws(() => readContract(repo), /tokens.source not found[\s\S]*has no command[\s\S]*must be lowercase/);
 });
 
+test('contract exceptions need a rule, a place and a reason, and reach the critic', () => {
+  const ok = fixtureRepo({ exceptions: [{ rule: 'glassmorphism', where: 'dock and its preview', why: 'always-visible bar blends with the wallpaper', files: ['src/dock/**'] }] });
+  assert.equal(readContract(ok).exceptions.length, 1);
+  captureAfter(ok);
+  assert.deepEqual(criticInput(ok, RUN, ['editor']).contract.exceptions, [{ rule: 'glassmorphism', where: 'dock and its preview', why: 'always-visible bar blends with the wallpaper' }]);
+  assert.deepEqual(readContract(fixtureRepo()).exceptions, []);
+  const bad = fixtureRepo({ exceptions: [{ rule: 'glassmorphism', where: 'dock' }, { rule: 'x', where: 'y', why: 'z', files: 'src/' }] });
+  assert.throws(() => readContract(bad), /exception 1 has no why[\s\S]*exception 2: files must be a list/);
+});
+
 test('tokens read from nested JSON and CSS compare equal after normalizing', () => {
   const repo = fixtureRepo();
   const canon = readTokens(join(repo, 'design', 'tokens.json'));

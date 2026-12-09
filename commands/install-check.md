@@ -1,5 +1,6 @@
 ---
-description: Check that the contexture install works (node, hooks, hook-config, MCP build, secrets in saved permission rules, npm deps, newer release) and print a fix for each problem.
+description: Check that the contexture install works (node, hooks, hook-config, MCP build, secrets in saved permission rules, transcript retention, npm deps, newer release) and print a fix for each problem.
+disable-model-invocation: true
 ---
 
 Run the `install-check` skill.

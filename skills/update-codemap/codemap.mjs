@@ -168,7 +168,7 @@ function readProjectName(root) {
 
 function loadConfig(root) {
   const cfgPath = path.join(root, '.claude', 'codemap.config.md');
-  const out = { skipPatterns: [], layers: [], vendoredPatterns: [], modules: { depth: 0, patterns: [] }, autoUpdateEnabled: false, warnings: [] };
+  const out = { skipPatterns: [], layers: [], vendoredPatterns: [], modules: { depth: 0, patterns: [] }, outside: [], autoUpdateEnabled: false, warnings: [] };
   if (!fs.existsSync(cfgPath)) return out;
   const lines = fs.readFileSync(cfgPath, 'utf8').split(/\r?\n/);
   let section = null;
@@ -195,6 +195,10 @@ function loadConfig(root) {
       const m = line.match(/^\s*-\s*`([^`]+)`\s*$/);
       if (depth) out.modules.depth = parseInt(depth[1], 10);
       else if (m) out.modules.patterns.push(m[1]);
+      else if (/^\s*-/.test(line)) out.warnings.push({ line: lineNo, text: line });
+    } else if (section === 'Outside consumers') {
+      const m = line.match(/^\s*-\s*`([^`]+)`\s*(?:—|–|-|:)\s*(.+?)\s*$/);
+      if (m) out.outside.push({ path: m[1].replace(/^\.\//, '').replace(/\/+$/, ''), who: m[2] });
       else if (/^\s*-/.test(line)) out.warnings.push({ line: lineNo, text: line });
     } else if (section === 'Auto-update') {
       if (/^\s*-?\s*enabled\s*:\s*true\s*$/i.test(line)) out.autoUpdateEnabled = true;
@@ -1285,7 +1289,7 @@ function buildSymbols(astSymbols, exports, classes, text) {
 // purpose, outline, resolved imports and importers, tests that reach the file, git
 // activity), module edges, every class and every in-scope call edge. Deterministic: no
 // timestamps beyond the day, keys in sorted order.
-function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints }) {
+function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact }) {
   const rev = new Map();
   for (const [src, targets] of fileEdges.entries()) {
     for (const t of targets) {
@@ -1338,6 +1342,9 @@ function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges,
       ...(manifestByModule.has(m) ? { manifest: manifestByModule.get(m) } : {}),
       ...(projectsByModule.has(m) ? { projects: projectsByModule.get(m) } : {}),
       dependsOn: Object.fromEntries([...deps.entries()].sort((x, y) => x[0].localeCompare(y[0]))),
+      ...(impact.byModule.get(m)?.changesWith.length ? { changesWith: impact.byModule.get(m).changesWith } : {}),
+      ...(impact.byModule.get(m)?.lookAlike.length ? { lookAlike: impact.byModule.get(m).lookAlike } : {}),
+      ...(impact.byModule.get(m)?.outside.length ? { usedFromOutside: impact.byModule.get(m).outside } : {}),
     };
   }
   const classes = [...allClassEntries]
@@ -1707,6 +1714,54 @@ function computeModuleImportance(groups, inboundCounts) {
 function modulesByImportance(groups, moduleImportance) {
   return [...groups.keys()].sort(
     (a, b) => (moduleImportance.get(b) || 0) - (moduleImportance.get(a) || 0) || a.localeCompare(b));
+}
+
+const MODULE_IMPACT_TOP = 5;
+
+// Per module, what a change reaches beyond its imports, and what it does not:
+//   changesWith  modules whose files change in the same commits, with no import either way
+//   lookAlike    modules with a similar name and no imports or shared commits (the wrong next module)
+//   outside      `## Outside consumers` entries that point into the module
+// `linkedOf(mod)` is the module plus its Depends on and Imported by modules.
+function moduleImpact({ groups, activity, linkedOf, outside = [] }) {
+  const modOf = new Map();
+  for (const [mod, items] of groups) for (const it of items) modOf.set(it.rel, mod);
+  const indexed = new Set(modOf.keys());
+  const mods = [...groups.keys()];
+  const together = new Map(mods.map((m) => [m, new Map()]));
+  for (const [mod, items] of groups) {
+    for (const it of items) {
+      const a = activity.get(it.rel);
+      if (!a) continue;
+      for (const c of changesWith(a, indexed)) {
+        const other = modOf.get(c.file);
+        if (other === mod) continue;
+        const counts = together.get(mod);
+        counts.set(other, (counts.get(other) || 0) + 1);
+      }
+    }
+  }
+  const outsideBy = new Map();
+  const unmatched = [];
+  for (const o of outside) {
+    const hit = new Set([...modOf].filter(([rel]) => rel === o.path || rel.startsWith(`${o.path}/`)).map(([, m]) => m));
+    if (!hit.size) { unmatched.push(o.path); continue; }
+    for (const m of hit) (outsideBy.get(m) || outsideBy.set(m, []).get(m)).push(o);
+  }
+  const base = (m) => m.replace(/\/+$/, '').split('/').pop().toLowerCase();
+  const alike = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.includes(b) || b.includes(a)));
+  const out = new Map();
+  for (const mod of mods) {
+    const linked = linkedOf(mod);
+    const changes = [...together.get(mod)].filter(([m]) => !linked.has(m))
+      .sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0])).slice(0, MODULE_IMPACT_TOP)
+      .map(([m, files]) => ({ module: m, files }));
+    const shared = new Set([...together.get(mod).keys(), ...mods.filter((m) => together.get(m).has(mod))]);
+    const lookAlike = mods.filter((m) => m !== mod && !linked.has(m) && !linkedOf(m).has(mod) && !shared.has(m) && alike(base(m), base(mod)))
+      .sort().slice(0, MODULE_IMPACT_TOP);
+    out.set(mod, { changesWith: changes, lookAlike, outside: outsideBy.get(mod) || [] });
+  }
+  return { byModule: out, unmatched };
 }
 
 // Build the symbol→file index: exported/public symbol name → defining file (the
@@ -2317,6 +2372,10 @@ async function main() {
     out += `\n`;
   }
 
+  const activity = gitActivity(root);
+  const linkedOf = (m) => new Set([m, ...(moduleEdges.get(m)?.keys() || []), ...(importedBy.get(m) || [])]);
+  const impact = moduleImpact({ groups, activity, linkedOf, outside: config.outside });
+
   // ## Modules — ordered by importance (sum of inbound edges), most-depended-on first,
   // so the agent meets the load-bearing modules before the leaves (hub-first ordering).
   const sortedModuleNames = modulesByImportance(groups, moduleImportance);
@@ -2354,6 +2413,10 @@ async function main() {
       if (surface.length) out += `**Public surface:** ${surface.map((s) => `\`${s}\``).join(', ')}\n`;
       if (depsOn.length) out += `**Depends on:** ${depsOn.join(', ')}\n`;
       if (impBy.length) out += `**Imported by:** ${impBy.join(', ')}\n`;
+      const hit = impact.byModule.get(modName);
+      if (hit.changesWith.length) out += `**Changes with:** ${hit.changesWith.map((c) => `${c.module} (${c.files} file${c.files === 1 ? '' : 's'})`).join(', ')} — same commits, no imports either way\n`;
+      if (hit.lookAlike.length) out += `**Not linked to:** ${hit.lookAlike.join(', ')} — similar name, no imports or shared commits\n`;
+      if (hit.outside.length) out += `**Used from outside:** ${hit.outside.map((o) => `\`${o.path}\` (${o.who})`).join('; ')}\n`;
       if (internals.length) {
         out += `**Internals:**\n`;
         for (const line of internals) out += `- ${line}\n`;
@@ -2409,7 +2472,6 @@ async function main() {
 
   // ## Recent activity — where work is happening now: the files with the most commits in
   // the last ACTIVITY_DAYS (git log is newest first, so `last` is the latest change).
-  const activity = gitActivity(root);
   const indexed = new Set(allFiles.map((f) => f.rel));
   const active = [...activity.entries()].filter(([rel, a]) => indexed.has(rel) && a.commits > 0)
     .sort((a, b) => b[1].commits - a[1].commits || b[1].last.localeCompare(a[1].last) || a[0].localeCompare(b[0]))
@@ -2716,7 +2778,7 @@ async function main() {
   }
 
   // codemap.json: everything above, uncapped, plus per-file outline, tests and git data.
-  const json = buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints });
+  const json = buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact });
 
   // --map-tokens budget (document-size budget, default DEFAULT_MAP_TOKENS). Trims the
   // least-valuable sections first (see TRIM_ORDER) and logs what was dropped — no silent
@@ -2766,6 +2828,7 @@ async function main() {
     log(args, `warnings (malformed config lines, ignored):`);
     for (const w of config.warnings) log(args, `  - line ${w.line}: ${w.text}`);
   }
+  if (impact.unmatched.length) log(args, `outside consumers not in the map (## Outside consumers): ${impact.unmatched.join(', ')}`);
   if (ambiguousImports.length) log(args, `${ambiguousImports.length} imports matched several files equally and got no edge (codemap.json ambiguousImports)`);
   if (dirtyClearedFrom !== null) log(args, `dirty sentinel cleared (last marked: ${dirtyClearedFrom})`);
   log(args, isUnchanged ? `unchanged ${path.relative(root, codemapPath)}` : `wrote ${path.relative(root, codemapPath)}`);

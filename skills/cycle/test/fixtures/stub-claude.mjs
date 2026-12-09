@@ -67,6 +67,10 @@ if (mode === 'error') {
   result('stage crashed', true);
   process.exit(1);
 }
+if (mode === 'capped') {
+  say({ type: 'result', subtype: 'error_max_budget_usd', is_error: true, result: '', total_cost_usd: 1 });
+  process.exit(1);
+}
 if (mode === 'auth') {
   result('Failed to authenticate: OAuth session expired and could not be refreshed.', true);
   process.exit(1);

@@ -16,7 +16,7 @@ Scaffold MCP (Model Context Protocol) server projects end-to-end. Two flavors: *
 
 ## Inputs
 
-1. **Triggering message.** Anything after `/new-mcp` is hint text — biases language/flavor selection but never skips the interview.
+1. **Triggering message.** Anything after `/new-mcp` is hint text — biases language/flavor selection but never skips the interview. Exception: `/new-mcp --audit <server command>` skips the scaffold and runs only [audit.md](audit.md) on that server.
 2. **Existing mcps tree.** `mcps/` in the repo root — used for collision check.
 3. **`~/.claude.json`.** Read for the merge contract when registering the MCP server.
 
@@ -104,6 +104,8 @@ Collect 1–5 tools. For each, validate:
 - Supported types: `string`, `number`, `boolean`. Reject others with a note.
 
 After each tool, ask *"Add another? (y/N)"*. Stop at 5 or on N.
+
+Then check the words across tools: one name per thing (`customer_id` in every tool, not `id` here and `cid` there). Point out any clash and let the user pick one.
 
 ### 7. API wrapper specifics (API flavor only)
 
@@ -237,6 +239,10 @@ MCP server '<name>' scaffolded and registered.
 
 To verify, restart Claude Code and run /mcp to see the registered server.
 ```
+
+### 13. Audit (offer)
+
+Offer: *"Run the audit and a fresh-agent check once the tools do real work? (y/N)"*. On y, follow [audit.md](audit.md). A fresh scaffold's tools return placeholders, so the user may want to come back with `/new-mcp --audit <server command>` later.
 
 Stop. Do not commit, do not invoke `/review`.
 

@@ -122,7 +122,8 @@ Use the section layout in [template.md](template.md).
 
    ```
    Any infra/workflow hints a fresh agent needs? (e.g. "API server runs in tmux window 3",
-   "dev server live-reloads — don't restart it", "when I say 'commit' use the X skill")
+   "dev server live-reloads — don't restart it", "when I say 'commit' use the X skill",
+   "runtime logs are in <path>: read them, don't ask me for them")
    Blank line to skip.
    ```
 
@@ -250,6 +251,7 @@ Proceed? (y/N — or name a section to revise)
 ```
 
 On a section name → revise that section, re-preview. On `n` → ask which section. On `y` → write.
+Before the prompt, offer `walk` once: one [`cold-reader`](../../agents/cold-reader.md) agent with lens `walk` reads the draft (text and repo root only) and reports where a fresh agent would get lost. Show its task lines and findings beside the preview; it never edits the draft.
 
 ### Write & pointer
 

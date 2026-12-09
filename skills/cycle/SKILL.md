@@ -28,7 +28,7 @@ Files next to this one:
 
 - `/cycle` — in a repo with no `.claude/cycle/config.md`: **setup** (below). In a set-up repo: show the digest's head and offer the start command again.
 - `/cycle <run>` — **jump in**: show the run's state, take the user's card answers or edits, and leave them for the loop to read at its next stage.
-- `/cycle <run> --stage <N>` — **one headless stage**, started by the loop. Not typed by the user.
+- `/cycle <run> --stage <N> --budget-usd <X>` — **one headless stage**, started by the loop. Not typed by the user.
 - `/cycle review <pr> <folder>` — **one headless PR review**, started by the loop when `merge: on`. Not typed by the user.
 - `/cycle status` — `node <skill-dir>/cycle-loop.mjs status <repo>`: heartbeat, current run and stage, open cards, cost.
 - `/cycle watch` — `node <skill-dir>/cycle-loop.mjs watch <repo>`: follow the current stage's live feed.
@@ -46,6 +46,8 @@ The loop starts each stage as a fresh process; the loop itself runs stage 0 (`se
 ```
 node <skill-dir>/cycle-state.mjs outcome <run> <N> <done|blocked|stuck|budget|idle|error> "<note>" --root <repo>
 ```
+
+`--budget-usd` is the stage's spend cap: the CLI stops the stage there and the loop parks the run as `budget`. Size the stage's work to fit it; when it clearly won't fit, do a coherent part and record `budget` with what is left.
 
 Always pass `--root <repo>` (the repo the loop runs in, not the worktree or the run folder), and check the path it prints. A stage that ends without an outcome counts as an error. It also logs one line (`cycle-state.mjs log <run> "stage N ..."`).
 
@@ -82,7 +84,7 @@ Write `audit.md` with a `## Ranked` table the loop parses:
 
 - **Missing:** spec done-criteria not met, docs or design-doc lines with no code, broken flows found by running `test` or the app.
 - **Polish:** `review` drift, rough edges, failed captures. Take fresh captures; never judge from old screenshots in the repo. When the repo has `.claude/visual/contract.json`, run the [visual](../visual/SKILL.md) audit and list its gaps here.
-- **Adapt:** prior art in this repo or one the user named, and **online**: at most 5 web searches and 3 repo or page reads, chosen from the slice candidates (one feature, one look). Each find gets a line under `## Adapt notes` with the URL, what to take (a mechanism, a layout, an interaction) and its license. Code is adapted only under a compatible license; otherwise it is an idea, never a copy. Visual finds are references, and choosing between them is a taste-call. Search terms describe the feature and domain, never private details of the repo. No relevant find: write that, with the queries.
+- **Adapt:** prior art in this repo or one the user named, and **online**: at most 5 web searches and 3 repo or page reads, chosen from the slice candidates (one feature, one look). Each find gets a line under `## Adapt notes` with the URL, what to take (a mechanism, a layout, an interaction) and its license. A claim about behaviour, a limit or a default also carries the exact sentence it rests on: copy it with `node "${CLAUDE_SKILL_DIR}/quote-check.mjs" find <url> <words>` and confirm it with `check <url> "<quote>"` (exit 1: not on the page, so fix the quote, find another source, or drop the claim). For the claims the plan leans on, ask the page once whether it limits them ("when enabled", a version, a plan tier); a quote found is not a claim proven. A claim that still cannot be checked is marked *unverified*. Code is adapted only under a compatible license; otherwise it is an idea, never a copy. Visual finds are references, and choosing between them is a taste-call. Search terms describe the feature and domain, never private details of the repo. No relevant find: write that, with the queries.
 - **Check every finding against the code before listing it.** A screenshot can be stale; a code comment can record that a "defect" is deliberate.
 - `effort` is S, M or L; `files` lists what the slice would touch; rows already parked or done keep that status.
 - `taste` is `no`; `visual` when the open choice is a look or a layout the repo's visual contract can settle (spacing, grouping, color within the tokens), so the critic decides it and the user rates it afterwards; or `yes` for any other choice only the user can make (game balance, scope, wording of a rule). Use `visual` only in a repo with `.claude/visual/contract.json`.

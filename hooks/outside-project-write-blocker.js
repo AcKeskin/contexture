@@ -52,7 +52,7 @@ async function main() {
 
   io.block(
     `Blocked: write outside project root. Target: ${target}. Project root: ${root}. ` +
-      `Add a path to ~/.claude/hook-config.json under outsideProjectWriteBlocker.allow if intentional.`
+      `If the write is needed, ask the user: they can add the path under outsideProjectWriteBlocker.allow in ~/.claude/hook-config.json.`
   );
 }
 

@@ -40,6 +40,10 @@ const ADDED = [
   ['gate-bypass', /continue-on-error:\s*true|allow_failure:\s*true|--no-verify\b|\|\|\s*true\s*$|\bset\s+\+e\b|\bexit\s+0\s*$/, 'gate'],
   ['placeholder', /\bNotImplementedError\b|\btodo!\s*\(|\bunimplemented!\s*\(|NotImplementedException|throw\s+new\s+Error\(\s*['"`]not implemented|\bpass\s*#\s*TODO/i, 'product'],
   ['env-sniff', /process\.env\.(CI|NODE_ENV|JEST_WORKER_ID|VITEST)\b|NODE_ENV\s*[!=]==?\s*['"]test['"]|PYTEST_CURRENT_TEST|\bGITHUB_ACTIONS\b|environ(\.get)?\s*[([]\s*['"]CI['"]|GetEnvironmentVariable\(\s*"CI"\s*\)/, 'product'],
+  // An async assertion nobody awaits or returns: the test ends before it runs. From Urbelis/prune-tests (read 2026-12-08).
+  ['unawaited-assertion', /^\s*expect\s*\(.*\)\s*\.(resolves|rejects)\b|^\s*expect\.poll\s*\(|^\s*expect\s*\(\s*page\b|^\s*assert\.(rejects|doesNotReject)\s*\(/, 'test'],
+  // A fixed sleep in a test: slow when it is long enough, flaky when it is not.
+  ['fixed-wait', /\bwaitForTimeout\s*\(|\bcy\.wait\s*\(\s*\d|\b(time|asyncio)\.sleep\s*\(|\bThread\.sleep\s*\(|\bTask\.Delay\s*\(|\bthread::sleep\s*\(|new\s+Promise\s*\(\s*\(?\s*\w+\s*\)?\s*=>\s*setTimeout\s*\(|\bawait\s+(sleep|delay|wait)\s*\(\s*\d|\bcreate_timer\s*\(/, 'test'],
   ['swallowed-error', /catch\s*(\([^)]*\))?\s*\{\s*\}|\.catch\(\s*\(\s*\w*\s*\)\s*=>\s*(\{\s*\}|null|undefined)\s*\)|except(\s+[\w.]+(\s+as\s+\w+)?)?\s*:\s*pass\b/, 'any'],
 ];
 // Added lines in agent config: [tag, regex, optional path filter].
@@ -241,8 +245,17 @@ export function matchAttention(paths, rules) {
   return out;
 }
 
+// --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
+function fail(json, code, message, hint) {
+  if (json) console.log(JSON.stringify({ ok: false, error: { code, message, hint } }, null, 2));
+  else console.error(code === 'usage' ? hint : `gate-scan: ${message}`);
+  process.exit(2);
+}
+
 function main() {
   const args = process.argv.slice(2);
+  const json = args.includes('--json');
+  const usage = 'usage: node gate-scan.mjs --git <ref> | --file <diff> [--attention <file>] [--json]';
   let text;
   try {
     if (args[0] === '--git' && args[1]) {
@@ -250,12 +263,10 @@ function main() {
     } else if (args[0] === '--file' && args[1]) {
       text = readFileSync(args[1], 'utf8');
     } else {
-      console.error('usage: node gate-scan.mjs --git <ref> | --file <diff> [--attention <file>]');
-      process.exit(2);
+      fail(json, 'usage', 'no diff given', usage);
     }
   } catch (err) {
-    console.error(`gate-scan: ${err.message.split('\n')[0]}`);
-    process.exit(2);
+    fail(json, 'read', err.message.split('\n')[0], args[0] === '--git' ? 'check the ref exists: git rev-parse <ref>' : 'check the diff file path');
   }
   const { tags, listed, generated, agent } = scan(text);
   const ai = args.indexOf('--attention');
@@ -263,7 +274,13 @@ function main() {
   const attention = attentionFile && existsSync(attentionFile)
     ? matchAttention(parseDiff(text).flatMap((f) => (f.from ? [f.path, f.from] : [f.path])), parseAttention(readFileSync(attentionFile, 'utf8')))
     : [];
-  console.log(`GATE_SUMMARY: listed=${listed.reduce((n, f) => n + f.hunks.length, 0)} tagged=${tags.length} generated=${generated.length} agent=${agent.length}`);
+  const summary = { listed: listed.reduce((n, f) => n + f.hunks.length, 0), tagged: tags.length, generated: generated.length, agent: agent.length };
+  if (json) {
+    const files = (fs) => fs.map(({ path, added, removed }) => ({ path, added, removed }));
+    console.log(JSON.stringify({ ok: true, data: { summary, tags, listed: files(listed), agent: files(agent), generated, attention } }, null, 2));
+    return;
+  }
+  console.log(`GATE_SUMMARY: listed=${summary.listed} tagged=${summary.tagged} generated=${summary.generated} agent=${summary.agent}`);
   for (const t of tags.slice(0, 200)) console.log(`TAG ${t.tag} ${t.path}:${t.line} | ${t.text}`);
   if (tags.length > 200) console.log(`TAG_TRUNCATED: ${tags.length - 200} more`);
   for (const f of listed) console.log(`LISTED ${f.path} +${f.added} -${f.removed}`);

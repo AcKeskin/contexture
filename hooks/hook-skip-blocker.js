@@ -32,7 +32,7 @@ async function main() {
   io.block(
     `Blocked: git hook-skip flag detected in command. Flags --no-verify, --no-gpg-sign, ` +
       `-c commit.gpgsign=false, and -c core.hooksPath= are protected. ` +
-      `Run '/allow-skip-hooks [N]' first to permit the next N calls, or drop the flag. Default N = 1.`
+      `Drop the flag, or ask the user to run /allow-skip-hooks [N] if the bypass is needed. Only the user can run it.`
   );
 }
 

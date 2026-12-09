@@ -6,6 +6,9 @@
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" security rm-rf-blocker.js"
       },
       {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" killGuard broad-kill-blocker.js"
+      },
+      {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" gitDiscipline force-push-main-blocker.js"
       },
       {
@@ -13,6 +16,9 @@
       },
       {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" gitDiscipline hook-skip-blocker.js"
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" diskGuard low-disk-guard.js"
       }
     ],
     "afterFileEdit": [

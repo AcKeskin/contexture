@@ -1,6 +1,6 @@
 {
   "name": "contexture",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "displayName": "Contexture",
   "description": "Architectural rules primed before coding, a review pass after, safety hooks, and a spec-to-ship workflow.",
   "author": {
@@ -26,6 +26,12 @@
       "type": "boolean",
       "title": "Security hooks",
       "description": "Block rm -rf on top-level paths, .env writes, and writes outside the project.",
+      "default": true
+    },
+    "kill_guard": {
+      "type": "boolean",
+      "title": "Kill guard",
+      "description": "Block pkill, killall, taskkill and Stop-Process on generic names like node or python, which stop other sessions and editors too. Allow names under killGuard.allow in ~/.claude/hook-config.json.",
       "default": true
     },
     "git_discipline": {
@@ -134,6 +140,12 @@
       "type": "boolean",
       "title": "Tests fresh",
       "description": "When a turn ends with code edited after the last test run, ask Claude once to run the tests again or say why not.",
+      "default": false
+    },
+    "disk_guard": {
+      "type": "boolean",
+      "title": "Low-disk guard",
+      "description": "Below 10 GB free (or your limit), run only commands that look, delete or clean.",
       "default": false
     },
     "prose_lint": {

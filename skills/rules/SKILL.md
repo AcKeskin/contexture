@@ -48,10 +48,11 @@ Remove the key from whichever manifest `disabled:` set holds it (project checked
 ### `/rules sync`
 Clone or pull the company repo per the user manifest's `company.repo` + `ref`, into `~/.claude/architectural-rules-company/`. Idempotent. If no `company.repo` is configured, no-op with a clear message — not an error. Pin `ref` to a tag for reproducibility.
 
-### `/rules lint-md [path]`
-Check the project's agent guidance (`CLAUDE.md`, `AGENTS.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`) with `node <skill-dir>/claude-md-lint.mjs [path]`. Read-only.
+### `/rules lint-md [path] [--walk]`
+Check the project's agent guidance (`CLAUDE.md`, `AGENTS.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`) with `node <skill-dir>/claude-md-lint.mjs [path] [--json]`. Read-only.
 1. `STALE`: a backticked path that no longer exists. `LINK`: a relative link to a missing file. Offer the fix (new path, or drop the line) per item; edit only on confirm.
 2. `CHECKABLE`: a rule that names a command, so a hook could enforce it instead of prose. Say if a contexture hook already does (for example `git-config-write-blocker` for `git config`); else offer it as a rule for `.claude/edit-checks.json` or a hook. Never add one unasked.
+3. `--walk`: also dispatch one [`cold-reader`](../../agents/cold-reader.md) agent with lens `walk` on the root entry file (`AGENTS.md`, else `CLAUDE.md`), given only its path and the repo root. It checks that a fresh agent finds where to go for a task in the entry file plus two more reads, that the entry file points instead of teaching, and that no fact lives in two places. Show its task lines, then its findings; offer each fix, edit only on confirm. No Agent tool: say the walk did not run.
 
 ## Notes
 

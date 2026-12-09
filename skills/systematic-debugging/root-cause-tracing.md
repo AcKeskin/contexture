@@ -150,7 +150,7 @@ digraph principle {
 }
 ```
 
-**NEVER fix just where the error appears.** Trace back to find the original trigger.
+**Don't fix only where the error appears.** Trace back to find the original trigger.
 
 ## Stack Trace Tips
 

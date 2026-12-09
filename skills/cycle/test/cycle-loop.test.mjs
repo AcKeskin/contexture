@@ -147,6 +147,15 @@ test('stops after two stage errors in a row', async () => {
   assert.equal(await runLoop(repo), 'a stage errored twice in a row');
 });
 
+test('a stage that hits its spend cap parks as budget, not an error', async () => {
+  process.env.STUB_MODE = 'capped';
+  const repo = fixtureRepo({ max_runs: 1 });
+  await runLoop(repo);
+  const loop = loopJson(repo);
+  assert.equal(loop.errors_in_a_row, 0);
+  assert.deepEqual(loop.parked.map((p) => p.reason), ['stage hit its $1 cap']);
+});
+
 test('goes idle when the audit has nothing within the limits', async () => {
   process.env.STUB_MODE = 'idle';
   const repo = fixtureRepo();

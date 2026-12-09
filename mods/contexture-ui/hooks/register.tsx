@@ -3,6 +3,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import type { ChainView, Progress } from '../types'
 import { cacheText, coldWarning, contextOf, isCold, NO_CLOCK, ttlFrom, ttlSetting } from './cache'
+import { expiryOf, isPingDue, isPingHeld, KEEP_ALIVE, NO_WARM, stopNote } from './warm'
 import { agentStep, clearAgents, loadAgents, tickAgents } from './agents-tab'
 import { clearChanges, registerChanges } from './changes-tab'
 import { clearCodemapMarks, loadCodemap, registerCodemap, startCodemap } from './files-tab'
@@ -24,6 +25,10 @@ const chain = atom({ plugin: 'contexture-ui', key: 'chain' } as const, { slugs: 
 })
 
 const cache = atom({ plugin: 'contexture-ui', key: 'cache' } as const, NO_CLOCK, { shape: 'cache-1' })
+const warm = atom({ plugin: 'contexture-ui', key: 'warm' } as const, NO_WARM, { shape: 'warm-1' })
+// The keepWarm option, and whether a keep-warm fork is out: its own requests are not the person's.
+let isKeepWarm = false
+let isPinging = false
 const TICK_MS = 60 * 1000
 // The codemap-refresh hook regenerates .claude/codemap.md in the background after a turn:
 // look again a few times so the pane shows it without waiting for the next turn.
@@ -65,11 +70,16 @@ function pinVersion(
   return pinned.planVersion === version ? pinned : undefined
 }
 
-// One status entry for the mod: the chain part, then the cache part.
+// One status entry for the mod: the chain part, then the cache part (`↻` while kept warm).
 async function showStatus($: EngineInterface): Promise<void> {
   const view = await read($, chain)
   const clock = await read($, cache)
-  const parts = [statusText(view), cacheText(clock, await $.clock.now())].filter((p): p is string => p !== undefined)
+  const now = await $.clock.now()
+  const isWarmOn = isKeepWarm && (await read($, warm)).stopped === undefined && !isCold(clock, now)
+  const cachePart = cacheText(clock, now)
+  const parts = [statusText(view), cachePart && isWarmOn ? `${cachePart} ↻` : cachePart].filter(
+    (p): p is string => p !== undefined,
+  )
   $.ui.status(parts.length > 0 ? parts.join(' · ') : undefined)
 }
 
@@ -81,12 +91,40 @@ async function warnIfCold($: EngineInterface): Promise<void> {
   $.ui.toast(coldWarning(clock))
 }
 
+// Keep warm: one fork shortly before an idle session's cache expires. Stops
+// (with one toast) when a ping fails or writes the cache instead of reading it.
+async function keepWarm($: EngineInterface): Promise<void> {
+  if (isPinging) return
+  const clock = await read($, cache)
+  const now = await $.clock.now()
+  const isIdle = (await $.session.info()).state?.status === 'idle'
+  if (!isPingDue(clock, await read($, warm), now, isIdle)) return
+  isPinging = true
+  try {
+    await update($, warm, w => ({ ...w, pingedFor: expiryOf(clock) }))
+    const r = await $.model.fork({ prompt: KEEP_ALIVE })
+    if (r.isAnswered && isPingHeld(r.usage)) {
+      await update($, warm, w => ({ ...w, pings: w.pings + 1 }))
+      await update($, cache, c => ({ ...c, lastRequestAt: now }))
+    } else if (r.isAnswered || r.reason !== 'aborted') {
+      const why = r.isAnswered ? 'a ping wrote the cache again instead of reading it' : `a ping failed (${r.reason})`
+      const stopped = await update($, warm, w => ({ ...w, stopped: why }))
+      const note = stopNote(stopped)
+      if (note !== undefined) $.ui.toast(note)
+    }
+  } finally {
+    isPinging = false
+  }
+}
+
 async function tick($: EngineInterface): Promise<void> {
+  if (isKeepWarm) await keepWarm($)
   await warnIfCold($)
   await showStatus($)
 }
 
 export const register: Register = (on, options) => {
+  isKeepWarm = options.keepWarm === true
   registerCodemap(on)
   registerChanges(on)
   registerWorkPane(on)
@@ -134,6 +172,7 @@ export const register: Register = (on, options) => {
     if (e.source === 'clear') {
       // A new conversation: no run, no cache, a new session id for the rule scopes.
       await update($, cache, () => NO_CLOCK)
+      await update($, warm, () => NO_WARM)
       await update($, chain, v => ({ slugs: v.slugs, scopes: v.scopes }))
       await clearCodemapMarks($)
       await clearChanges($)
@@ -167,6 +206,7 @@ export const register: Register = (on, options) => {
       await agentStep($, e.agentId, step.toolUses)
       return step
     }
+    if (isPinging) return yield* next(e)
     const sentAt = await $.clock.now()
     await nowModel($)
     const r = yield* next(e)
@@ -179,6 +219,8 @@ export const register: Register = (on, options) => {
       contextTokens: usage ? contextOf(usage) : c.contextTokens,
       isColdSaid: false,
     }))
+    // The person's request: a new idle stretch for keep warm.
+    await update($, warm, () => ({ pings: 0, idleSince: sentAt }))
     await showStatus($)
     return r
   })

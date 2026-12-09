@@ -23,9 +23,13 @@ Check these on the rendered result, in one look, not as intentions.
 - Color states by meaning: red only for errors and danger, amber for needs-attention, neutral for normal off or idle. A stopped service the user stopped is not an error. Never color as the only signal: pair it with a word or icon.
 - Labels and status text are true for the current state and use the product's words. Two status lines on one screen never disagree ("idle" next to "streaming"), and no text repeats the word beside it. Buttons name their action; errors sit next to the problem, name it and the fix, and never blame or say "Oops". One capitalization style per element type (e.g. sentence case for buttons and headings), recorded in DESIGN.md. A flow uses the same step words throughout (Continue, then Done). To send the user to a setting, link to it; never describe where it is.
 - Focus rings, text selection, scrollbars and form controls are styled from the palette, not left at browser defaults. Number columns use tabular figures.
+- Nested rounded corners are concentric: the inner radius is the outer radius minus the padding between them.
+- Fade text with a muted color token, never with `opacity`: opacity also fades borders and icons with it and makes contrast unpredictable. Opacity is fine for a disabled control and for motion.
+- `outline` only marks focus or state (focused, selected, drop target, field error), never decoration.
+- When the user or the OS picks the accent color, check the UI with a second accent: nothing hardcodes the first one, and status hues (red, amber, green, blue) still only carry meaning.
 - Motion only where it explains a change. Ease-out, 150-250ms for feedback, `transform` and `opacity` only, `prefers-reduced-motion` respected. No identical entrance on every section.
 
-**Why:** these are the failures that make UI read as unfinished, and none of them is a taste call. Sources: pbakaus/impeccable (craft floor, detector rules), vercel-labs/web-interface-guidelines, ibelick/ui-skills (baseline-ui), Figma "UI design principles" (proximity, alignment), WCAG 2.2, Apple Human Interface Guidelines (accessibility, dark mode, writing; read 2026-12-01).
+**Why:** these are the failures that make UI read as unfinished, and none of them is a taste call. Sources: pbakaus/impeccable (craft floor, detector rules), vercel-labs/web-interface-guidelines, ibelick/ui-skills (baseline-ui), Figma "UI design principles" (proximity, alignment), WCAG 2.2, Apple Human Interface Guidelines (accessibility, dark mode, writing; read 2026-12-01), eythaann/Seelen-UI documentation/design-system.md (concentric corners, opacity, outline, accent; AGPL-3.0, idea only, read 2026-12-06).
 
 ## UI direction before code
 

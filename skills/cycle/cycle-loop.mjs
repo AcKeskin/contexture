@@ -145,7 +145,7 @@ export function confirmedEffort(auditText) {
   return readRanked(auditText).find((r) => r.id === id)?.effort || '';
 }
 
-function stageCommand(run, stage, cfg, model, prompt = `/cycle ${run} --stage ${stage}`) {
+function stageCommand(run, stage, cfg, model, prompt = `/cycle ${run} --stage ${stage} --budget-usd ${cfg.stage_budget_usd}`) {
   const args = ['-p', prompt, '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose',
     '--max-budget-usd', String(cfg.stage_budget_usd), ...(model ? ['--model', model] : [])];
   const custom = process.env.CYCLE_CLAUDE;
@@ -167,7 +167,7 @@ export function readUsage(event) {
   return usage;
 }
 
-/** Runs one stage headless, writing its feed; resolves { cost, isError, text, usage }. `prompt` overrides the stage prompt (the visual critic). */
+/** Runs one stage headless, writing its feed; resolves { cost, isError, capped, text, usage }. `prompt` overrides the stage prompt (the visual critic). */
 function runStage(repo, run, stage, cfg, model, beat, prompt) {
   const feed = join(runDir(repo, run), `stage-${stage}.log`);
   appendFileSync(feed, `# stage ${stage}, started ${new Date().toISOString()}, model ${model || 'default'}\n`);
@@ -188,7 +188,7 @@ function runStage(repo, run, stage, cfg, model, beat, prompt) {
         const text = feedLine(event);
         if (text) appendFileSync(feed, `${text}\n`);
         if (event.type === 'rate_limit_event') usage = { ...usage, ...readUsage(event) };
-        if (event.type === 'result') result = { cost: Number(event.total_cost_usd || 0), isError: Boolean(event.is_error), text: String(event.result || '') };
+        if (event.type === 'result') result = { cost: Number(event.total_cost_usd || 0), isError: Boolean(event.is_error), capped: event.subtype === 'error_max_budget_usd', text: String(event.result || '') };
       }
     });
     child.stderr.on('data', (chunk) => appendFileSync(feed, `! ${String(chunk).trim()}\n`));
@@ -984,7 +984,9 @@ export async function runLoop(repo) {
         continue;
       }
       const written = readJson(outcomeFile, null);
-      const outcome = written && !result.isError ? written : { outcome: 'error', note: result.text.slice(0, 200), at: new Date().toISOString() };
+      // A stage stopped by its spend cap parks as `budget`, not an error the loop would retry.
+      const capped = result.capped && { outcome: 'budget', note: `stage hit its $${cfg.stage_budget_usd} cap`, at: new Date().toISOString() };
+      const outcome = written && !result.isError ? written : capped || { outcome: 'error', note: result.text.slice(0, 200), at: new Date().toISOString() };
       run.stages[stage] = { ...outcome, model, cost: result.cost, started };
       loop.errors_in_a_row = outcome.outcome === 'error' ? (loop.errors_in_a_row || 0) + 1 : 0;
       if (outcome.outcome === 'error') {

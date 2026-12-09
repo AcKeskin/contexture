@@ -12,7 +12,8 @@
 //                           rulePrime, fileHistory, compactSnapshot,
 //                           editChecks, codemapNudge, codemapRefresh,
 //                           subagentRules, loopGuard, commandFacts,
-//                           proseLint, skillTrace, testsFresh, inbox : bool }  (each independently toggleable)
+//                           proseLint, killGuard, skillTrace, testsFresh, diskGuard,
+//                           inbox : bool }  (each independently toggleable)
 //
 // First-run discipline: if hook-config.json has no `enabled` block, write
 // the solo defaults (everything on, nothing excluded) and continue. The
@@ -49,6 +50,7 @@ const DEFAULT_ENABLED = {
     commandFacts: true,
     inbox: true,
     proseLint: true,
+    killGuard: true,
     // Runs commands from the project's .claude/edit-checks.json; off until trusted.
     editChecks: false,
     // Autonomy opt-ins — off by default per the governing
@@ -59,6 +61,8 @@ const DEFAULT_ENABLED = {
     skillTrace: false,
     // Stops a turn that ends with code edited after the last test run; opt in.
     testsFresh: false,
+    // Blocks most commands while the disk is nearly full; opt in.
+    diskGuard: false,
   },
 };
 

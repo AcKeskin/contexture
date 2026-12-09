@@ -40,7 +40,7 @@ async function main() {
 
   io.block(
     `Blocked: write to secret-like file '${filePath}' (pattern ${matched}). Reading is allowed; writing is not. ` +
-      `If intentional, add a glob to ~/.claude/hook-config.json under envFileWriteBlocker.allow.`
+      `If the write is needed, ask the user: they can write it, or add a glob under envFileWriteBlocker.allow in ~/.claude/hook-config.json.`
   );
 }
 

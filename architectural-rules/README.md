@@ -12,7 +12,7 @@ Unlike `claude-md/`, no `@import` line is needed in `~/.claude/CLAUDE.md` — th
 
 ```
 architectural-rules/
-├── universal/           scope: [universal],        relevance: mixed — 6 files form the always-on floor; the other 18 are phase- or surface-gated
+├── universal/           scope: [universal],        relevance: mixed — 6 files form the always-on floor; the other 21 are phase- or surface-gated
 ├── config-authoring/    scope: [config-authoring], relevance: when-touching-{skills,agents,rules,hooks}
 │   # language scopes — gate on the language of the file in scope
 ├── bash/                scope: [bash],       relevance: when-language-bash

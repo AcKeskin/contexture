@@ -72,12 +72,18 @@ export function readContract(repo) {
   for (const r of c.references || []) {
     if (!existsSync(resolve(repo, r.file))) problems.push(`reference not found: ${r.file}`);
   }
+  if (c.exceptions !== undefined && !Array.isArray(c.exceptions)) problems.push('exceptions must be a list');
+  for (const [i, e] of (Array.isArray(c.exceptions) ? c.exceptions : []).entries()) {
+    for (const k of ['rule', 'where', 'why']) if (typeof e?.[k] !== 'string' || !e[k].trim()) problems.push(`exception ${i + 1} has no ${k}`);
+    if (e?.files !== undefined && !(Array.isArray(e.files) && e.files.every((f) => typeof f === 'string'))) problems.push(`exception ${i + 1}: files must be a list of globs`);
+  }
   if (problems.length) throw new Error(problems.join('\n'));
   return {
     ...c,
     tokens: { copies: [], ...c.tokens },
     references: c.references || [],
     tells_off: c.tells_off || [],
+    exceptions: c.exceptions || [],
     critic: { ...DEFAULTS.critic, ...(c.critic || {}) },
   };
 }
@@ -610,6 +616,8 @@ export function criticInput(repo, run, touched) {
       // The values themselves, so the critic does not have to parse the token file.
       token_values: readTokens(resolve(repo, c.tokens.source)),
       states: c.states.map(({ id, shows }) => ({ id, shows })),
+      // Accepted rule breaks: where a rule does not apply, and the functional reason.
+      exceptions: c.exceptions.map(({ rule, where, why }) => ({ rule, where, why })),
       notes: c.notes || '',
     },
     tells: activeTells(c),

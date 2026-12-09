@@ -21,6 +21,7 @@ export function Hero() {
       <div className="shadow-violet-500/50 bg-grid">Glow</div>
       <button onClick={() => confirm('Delete this?') && remove()}>OK</button>
       <p>Oops, something went wrong. <a href="/help">Click here</a></p>
+      <span className="text-sm opacity-60">Last synced</span>
     </section>
   );
 }

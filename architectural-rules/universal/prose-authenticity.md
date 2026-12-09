@@ -13,7 +13,7 @@ User-facing prose should read like a person wrote it. AI-texture (significance p
 
 Applies to the **user-facing doc track ONLY**: READMEs, public docs, guides, emails, PR/proposal/issue bodies.
 
-**NEVER apply to the terse model corpus** — memory bodies, codemap, Claude-facing docs, spec/plan artefacts. Those are compression-disciplined *by design* (rule + why + scope, drop ceremony); "humanizing" them into flowing prose is a regression. Two doc tracks: this rule governs one of them.
+**Don't apply it to the terse model corpus** — memory bodies, codemap, Claude-facing docs, spec/plan artefacts. Those are compression-disciplined *by design* (rule + why + scope, drop ceremony); "humanizing" them into flowing prose is a regression. Two doc tracks: this rule governs one of them.
 
 Commit messages are out of scope — they have their own hygiene rule.
 

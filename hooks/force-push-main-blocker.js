@@ -44,7 +44,7 @@ async function main() {
   if (protectedBranches.includes(target)) {
     return io.block(
       `Blocked: force push to protected branch '${target}'. Push without --force, or force-push to a feature branch. ` +
-        `If genuinely needed, run outside Claude.`
+        `If it is really needed, ask the user to run it.`
     );
   }
 

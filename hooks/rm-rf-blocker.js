@@ -38,7 +38,7 @@ async function main() {
   // target IS a substitution.
   for (const cmd of [command, collapseSubstitutions(command)]) {
     const reason = scan(cmd, ctx);
-    if (reason) return io.block(`Blocked: ${reason} Run it yourself outside Claude if intentional.`);
+    if (reason) return io.block(`Blocked: ${reason} If it is really needed, ask the user to run it.`);
   }
   io.allow();
 }

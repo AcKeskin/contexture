@@ -19,3 +19,11 @@ Read when the step you are on points here, or when something fails.
 - No subagent delegation. If main context strains on a huge repo, that is a signal to revisit — do not silently silence the symptom.
 - Per-project config covers Skip / Vendored / Modules / Layers / Auto-update. Force-include is a future extension, not v1.
 - Big repos: codemap.json grows with the code (about 2 MB for 3k files, 65 MB for aspire's 15k, 170 MB for vscode's 21k). Tools that load it whole pay for that.
+
+## Config globs
+
+**Glob semantics (Skip and Vendored):**
+- `*` matches a single path segment.
+- `**` crosses segments.
+- A trailing `/` makes the pattern directory-anchored — `Library/` matches the `Library` directory itself and everything under it.
+- Patterns match relative to the project root. A pattern without a leading `**/` or `/` still matches at any depth (gitignore-compatible).

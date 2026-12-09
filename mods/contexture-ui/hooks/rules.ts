@@ -9,9 +9,12 @@ function isContexture(plugin: string): boolean {
   return plugin === 'contexture' || plugin.startsWith('contexture@')
 }
 
+// contexture-ui's own Keep warm switch sits with the hook switches.
+const KEEP_WARM_KEY = 'contexture-ui.keepWarm'
+
 export function hookRows(rows: readonly ConfigRow[]): HookRow[] {
   return rows.flatMap(r =>
-    r.kind === 'boolean' && typeof r.value === 'boolean' && isContexture(r.provider.plugin)
+    r.kind === 'boolean' && typeof r.value === 'boolean' && (isContexture(r.provider.plugin) || r.key === KEEP_WARM_KEY)
       ? [{ key: r.key, label: r.label, description: r.description ?? '', isOn: r.value, isLocked: r.isLocked }]
       : [],
   )

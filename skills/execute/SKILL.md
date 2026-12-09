@@ -115,7 +115,7 @@ Plan drift is cheap to fix; silent scope creep is not.
 
 Run the step's Verification. Three kinds:
 
-- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run it with `check-run.mjs -- <cmd>` (pipefail; exit 3: `|| true` or the like hid the result). Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command, then the [code gate](reference.md#code-gate).
+- **Command-shaped** (`tests in src/auth pass`, `npm run build succeeds`, `eslint no errors`). Run it with `check-run.mjs -- <cmd>` (pipefail; exit 3: `|| true` or the like hid the result). Pass = zero exit + matching expectation. For a test suite, run the tests `../update-codemap/affected-tests.mjs` lists first, to fail fast; then the full command, then the [code gate](reference.md#code-gate). First [prove a running build is this one](reference.md#new-build-check).
 - **Artifact-shaped** (`file X contains function Y`, `export Z is defined`). Use Read + Grep to verify.
 - **User-attested** (`button renders red`, `loading state is smooth`). No automated test. Mark the step as `unverified, user-attested` and ask the user:
 

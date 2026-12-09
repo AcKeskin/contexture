@@ -13,6 +13,8 @@ Does it do what it claims, for every input it can get? Look for wrong logic, mis
 - **What if it runs twice?** Retries, duplicate events, double clicks: does it double-charge, double-insert or double-send?
 - **What if a dependency is slow or down?** Look for missing timeouts, retries with no limit, and no fallback or clear error.
 - **Does everything it calls exist?** APIs, config keys, flags and library functions must exist in the version the project uses. Check the source or the lockfile, never memory.
+- **Does an error path fake success?** A mock, fixture or default (`[]`, `null`, `{ ok: true }`) returned on failure where production code can reach it: the screen looks fine while the call failed. Trace the failing branch to its caller.
+- **Is each new rule held by code?** A limit, role, price or state rule that lives only in a prompt, a comment or client-side code, with no server check, constraint or test to hold it.
 
 Severity follows blast radius.
 

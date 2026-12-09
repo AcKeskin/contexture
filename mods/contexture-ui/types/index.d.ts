@@ -10,6 +10,9 @@ export type SlugState = { slug: string; stages: Stage[]; next: string; steps: Pl
 export type Progress = { slug: string; step: number; total: number; isComplete: boolean; planVersion?: number }
 export type ChainView = { slugs: SlugState[]; progress?: Progress; scopes: string[] }
 export type CacheClock = { lastRequestAt: number; ttlMs: number; contextTokens: number; isColdSaid: boolean }
+// Keep warm: pings this idle stretch, the expiry last pinged for, when the person's
+// last request went, and why it stopped (one toast says so).
+export type WarmState = { pings: number; pingedFor?: number; idleSince?: number; stopped?: string }
 export type TreeNode = {
   name: string
   path: string
@@ -97,6 +100,7 @@ declare module 'claude-code' {
     'contexture-ui': {
       chain: Shaped<ChainView>
       cache: Shaped<CacheClock>
+      warm: Shaped<WarmState>
       codemap: Shaped<CodemapView>
       open: Shaped<string[]>
       touched: Shaped<Record<string, Touch>>

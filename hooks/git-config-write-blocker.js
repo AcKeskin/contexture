@@ -46,7 +46,7 @@ async function main() {
   // Both blocked here.
   io.block(
     `Blocked: git config --global write. Global / system git config has machine-wide effects. ` +
-      `If intentional, run manually outside Claude.`
+      `If it is needed, ask the user to run it.`
   );
 }
 

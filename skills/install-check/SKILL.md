@@ -1,6 +1,6 @@
 ---
 name: install-check
-description: "Check that the contexture install works: node version, hook scripts load, hook-config parses, MCP build and optional npm deps present, no secrets saved in permission rules, and whether a newer release is out. Read-only. Use on /install-check."
+description: "Check that the contexture install works: node version, hook scripts load, hook-config parses, MCP build and optional npm deps present, no secrets saved in permission rules, transcript retention, and whether a newer release is out. Read-only. Use on /install-check."
 disable-model-invocation: true
 ---
 
@@ -26,6 +26,8 @@ Plugin installs: `${CLAUDE_PLUGIN_ROOT}/skills/install-check/install-check.mjs`.
 | hook-config | `~/.claude/hook-config.json` is not valid JSON (lists bundles turned off) |
 | project-memory | the MCP server build is missing |
 | saved-permissions | a saved allow/ask/deny rule in user or project settings holds a key, token or password (WARN; names the kind and the host or variable, never the secret) |
+| transcripts | `cleanupPeriodDays` under 30 or not a number (WARN): Claude Code deletes older transcripts at startup, and ClauDeck, the Agents tab and session search read them. Unset is INFO (30 days) |
+| api-billing | `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` in the environment or a settings `env` block, or an `apiKeyHelper` (WARN): requests bill that key, not the Pro/Max plan. Names where, never the value |
 | deps:update-codemap, deps:visual | optional npm deps not installed (WARN; a plugin update removes them again) |
 | update | a newer release tag exists (plugin), or the checkout is behind origin (bootstrap; ahead or another branch is INFO) |
 

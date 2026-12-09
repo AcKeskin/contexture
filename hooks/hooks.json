@@ -27,6 +27,16 @@
         ]
       },
       {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" killGuard broad-kill-blocker.js",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -84,6 +94,16 @@
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" skillTrace skill-trace.js",
             "timeout": 5,
             "async": true
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" diskGuard low-disk-guard.js",
+            "timeout": 5
           }
         ]
       }

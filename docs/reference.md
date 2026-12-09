@@ -22,6 +22,7 @@ contexture/
 ├── agents/                      # subagents (cpp-pro, c-sharp-pro, rust-pro, react-pro, security-reviewer, cold-reader, metal-video-source-pro, vision-os-pro, unity-pro, unity-ui-pro, mcp-ts-pro, mcp-py-pro)
 ├── hooks/                       # Node hook scripts (default-on protection — see docs/security-hooks.md)
 │   ├── rm-rf-blocker.js
+│   ├── broad-kill-blocker.js
 │   ├── env-file-write-blocker.js
 │   ├── outside-project-write-blocker.js
 │   ├── force-push-main-blocker.js
@@ -68,6 +69,7 @@ Directories are created lazily as proposals require them — no speculative scaf
 | Hook | Event | What it does |
 |------|-------|--------------|
 | `rm-rf-blocker` | PreToolUse / Bash | Blocks `rm -rf` on top-level paths (root, home, parents, system dirs), `.git`, `~/.claude`, `~/.ssh`, unguarded `$VAR` targets, and `find -delete` with no name test |
+| `broad-kill-blocker` | PreToolUse / Bash, PowerShell | Blocks `pkill`/`killall`/`taskkill /IM`/`Stop-Process -Name` on a generic program (node, python, java, chrome, ...) or a wildcard, `pkill -f` with a pattern under 3 characters, and `kill -1`. A pid or a pattern that names the script is allowed. Own bundle `killGuard` (on by default); names under `killGuard.allow` in `~/.claude/hook-config.json` are allowed |
 | `env-file-write-blocker` | PreToolUse / Write* | Blocks writes to `.env`, credentials, API keys, and certificates |
 | `force-push-main-blocker` | PreToolUse / Bash | Blocks force pushes to main/master; feature branches are unrestricted |
 | `git-config-write-blocker` | PreToolUse / Bash | Blocks global/system git config writes; local project-level config allowed |
@@ -92,6 +94,7 @@ Directories are created lazily as proposals require them — no speculative scaf
 | `inbox-nudge` | SessionStart [startup] | Advisory (`inbox` bundle). When `<project>/.claude/inbox.md` has open items (queued by `/inbox` or any tool while no session ran), lists up to 10 with their numbers and asks Claude to tell the user and start none without their OK. Silent with no file or no open item, and in `claude -p` / SDK runs |
 | `skill-trace` | UserPromptSubmit + PreToolUse / Agent, Task, Skill + PostToolUse + PostToolUseFailure (async) | Opt-in (`skillTrace` bundle, default off). Appends one line per tool call to `<project>/.claude/trace/<session>.jsonl`: tool, start and end time, skill name, agent type, first 200 chars of a Bash command, file path, memory tier. Never prompt text or tool output. The folder ignores itself in git; traces older than 14 days are deleted. Read by `/flow-check` |
 | `tests-fresh` | PostToolUse / Bash, Write, Edit, MultiEdit, NotebookEdit + PostToolUseFailure / Bash + Stop | Opt-in (`testsFresh` bundle, default off). When a turn ends with a code file edited after the last test command (`npm test`, `pytest`, `cargo test`, `go test`, `dotnet test`, `node --test` and the like), asks Claude to run it again or say why not, once per new edit. Quiet until a test command has run in the session; docs and `.claude/` edits don't count. State in `~/.claude/hook-state/`. From itsthecsguy/ratchet (MIT). Not on Cursor (no Stop event) |
+| `low-disk-guard` | PreToolUse / Bash, PowerShell | Opt-in (`diskGuard` bundle, default off). When the project's disk has less than `diskGuard.minFreeGb` free (default 10), blocks every command except ones that look, delete or clean (`ls`, `du`, `rm`, `Remove-Item`, `git gc`, `npm cache clean`, `docker system prune` and the like), and names the cache folders found. Idea from gabrieldonadel/fullstop (Apache-2.0) and KsiazeKochel/mac-agent-guards (MIT) |
 | `statusline.js` | — | *Not a hook — the statusline **renderer**, invoked by the `statusLine` settings key, not by a hook event. See [statusline.md](statusline.md)* |
 | `plugin-gate.js` | — | *Plugin-mode wrapper — `plugin-gate.js <bundle> <script>` runs the script only when that bundle's plugin option is on. Bootstrap installs don't use it* |
 | `lib/hook-io.js` | — | *Shared utility — payload reading, fail-open exit codes, `addContext()` / `advise()` helpers for the `hookSpecificOutput.additionalContext` channel* |
@@ -100,7 +103,9 @@ Directories are created lazily as proposals require them — no speculative scaf
 | `lib/codemap-state.js` | — | *Shared utility — codemap staleness (files changed since it was written) and `## Auto-update` flags* |
 | `lib/memory-root.js` | — | *Shared utility — finds the project-memory tree for a cwd, same match as the project-memory MCP* |
 
-Hooks ship in default-on bundles — `security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, and `proseLint` — plus five **default-off** bundles: `wrapTerminus` and `coordinateAuto` (the opt-in session-terminus + coordinate-autoregister hooks), `editChecks` (runs project-defined commands), `skillTrace` (writes a tool-call trace for `/flow-check`) and `testsFresh` (asks for a test run when a turn ends with untested edits). Bundles are toggled per machine in `~/.claude/hook-config.json` under `enabled.hookBundles` (set a default-off bundle `true` to opt in). All hooks fail-open (exit 0 = allow, exit 2 = block, JSON stdout `hookSpecificOutput.additionalContext` = advise). See [security-hooks](security-hooks.md) and the automation-model note below.
+What the hooks cost per tool call: `node scripts/hook-cost.js` runs each matching hook on a sample payload (temp project, temp HOME) and prints the wait (slowest hook per event; they run in parallel) and the summed CPU per call.
+
+Hooks ship in default-on bundles — `security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, `proseLint`, and `killGuard` — plus six **default-off** bundles: `wrapTerminus` and `coordinateAuto` (the opt-in session-terminus + coordinate-autoregister hooks), `editChecks` (runs project-defined commands), `skillTrace` (writes a tool-call trace for `/flow-check`), `testsFresh` (asks for a test run when a turn ends with untested edits) and `diskGuard` (blocks most commands while the disk is nearly full). Bundles are toggled per machine in `~/.claude/hook-config.json` under `enabled.hookBundles` (set a default-off bundle `true` to opt in). All hooks fail-open (exit 0 = allow, exit 2 = block, JSON stdout `hookSpecificOutput.additionalContext` = advise). See [security-hooks](security-hooks.md) and the automation-model note below.
 
 #### The automation model — what fires on its own
 
@@ -235,7 +240,9 @@ Each skill has a `SKILL.md` that defines when it fires, what it does, and how it
 | `improve-prompt` | Improves any prompt — text/LLM or generative image/video/audio — model-agnostically; interviews to fill real gaps, then returns a rewritten prompt plus rationale (what changed, assumptions, optional per-model notes) |
 | `using-git-worktrees` | Creates isolated worktrees with gitignore safety and baseline test verification |
 | `memory-audit` | Checks memory tree for 9 integrity dimensions (orphans, dupes, schema gaps, stale refs) |
-| `rules` | Manages the architectural-rule overlay across the shipped / company / user / project tiers — list, disable/enable (global/project/session), whole-file or field-patch override, resolve (`where`), sync company repo, and `lint-md` (stale paths, broken links and hook-checkable rules in CLAUDE.md / AGENTS.md). Every mutation previews before→after on the effective corpus |
+| `rules` | Manages the architectural-rule overlay across the shipped / company / user / project tiers — list, disable/enable (global/project/session), whole-file or field-patch override, resolve (`where`), sync company repo, and `lint-md` (stale paths, broken links and hook-checkable rules in CLAUDE.md / AGENTS.md; `--walk` adds a cold walk test). Every mutation previews before→after on the effective corpus |
+
+**`--json` reply.** `gate-scan.mjs`, `align.mjs`, `claude-md-lint.mjs`, `install-check.mjs` and `scripts/mcp-tool-cost.js` print `{ "ok": true, "data": … }` with `--json`, or `{ "ok": false, "error": { "code", "message", "hint" } }` with exit 2 (1 for an MCP server that won't start) when they could not run. `ok: true` means the check ran; findings keep their exit 1.
 
 ### commands/ — Slash-command shims
 
@@ -307,7 +314,7 @@ Language and domain experts with tailored system prompts, tool allowlists, and m
 | `unity-pro` | Unity 2022.3+ — gameplay, scenes/prefabs, ScriptableObject, Addressables, scripting perf, build pipeline |
 | `unity-ui-pro` | Unity UI — UI Toolkit (UXML/USS/UIDocument) and UGUI, data binding, gamepad/keyboard input, runtime UI perf |
 | `security-reviewer` | OWASP Top 10 / LLM Top 10 / Zero Trust vulnerability review |
-| `cold-reader` | Read-only, no-history, no-CLAUDE.md reader of a spec, plan or decision trail (comprehension / readiness / reuse / trail); used by `/spec --cold`, `/draft-plan --cold` and `/cycle` finalize |
+| `cold-reader` | Read-only, no-history, no-CLAUDE.md reader of a spec, plan, decision trail or entry file (comprehension / readiness / reuse / trail / walk); used by `/spec --cold`, `/draft-plan --cold`, `/cycle` finalize, `/rules lint-md --walk` and `/new-agents-md` |
 | `mcp-ts-pro` | TypeScript MCP servers — @modelcontextprotocol/sdk, Zod schemas, stdio/HTTP transport |
 | `mcp-py-pro` | Python MCP servers — FastMCP, httpx, async tools, venv setup |
 
@@ -446,7 +453,7 @@ Resolution is a pre-filter owned by `/discover` and runs *before* the existing s
 
 ### settings/ — Settings templates
 
-- `settings.template.json` — full config with the default-on hook bundles (`security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, `proseLint`) plus the default-off bundles (`wrapTerminus`, `coordinateAuto`, `editChecks`, `skillTrace`, `testsFresh`) and event registrations
+- `settings.template.json` — full config with the default-on hook bundles (`security`, `gitDiscipline`, `bootstrapDrift`, `agentOutputContracts`, `codemapDirty`, `sessionGuard`, `rulePrime`, `fileHistory`, `compactSnapshot`, `codemapNudge`, `subagentRules`, `codemapRefresh`, `loopGuard`, `commandFacts`, `inbox`, `proseLint`, `killGuard`) plus the default-off bundles (`wrapTerminus`, `coordinateAuto`, `editChecks`, `skillTrace`, `testsFresh`, `diskGuard`) and event registrations
 - `settings.local.json.example` — empty placeholder for per-machine overrides (gitignored)
 
 ### docs/ — Internal reference documentation

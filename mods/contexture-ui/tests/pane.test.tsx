@@ -244,6 +244,69 @@ test('the status line counts the cache down and warns once when it goes cold', a
   expect(toasts[0]).toContain('about 120k tokens')
 })
 
+test('keep warm pings an idle cache before it expires, and stops when a ping misses', { options: { keepWarm: true }, timeoutMs: 20_000 }, async ($, on) => {
+  const status: Array<string | undefined> = []
+  const toasts: string[] = []
+  const forks: string[] = []
+  const clock = engine(on, [], status)
+  let cacheRead = 119000
+  on('ui.toast', (_, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('session.info', () => ({ value: { state: { status: 'idle' } } as never }))
+  const logs: string[] = []
+  on('ui.log', (_, e) => {
+    logs.push(e.text)
+    return { value: undefined }
+  })
+  on('model.fork', (_, e) => {
+    forks.push(e.prompt)
+    const usage = { model: 'm', input_tokens: 10, output_tokens: 1, cache_read_input_tokens: cacheRead, cache_creation_input_tokens: 119000 - cacheRead }
+    return { value: { isAnswered: true as const, text: 'ok', usage } }
+  })
+  on('turn.step', async function* (_, e) {
+    return {
+      turnId: e.turnId,
+      index: e.index,
+      answer: '',
+      toolUses: [],
+      stopReason: 'end_turn' as const,
+      usage: {
+        model: 'm',
+        input_tokens: 10,
+        output_tokens: 5,
+        cache_read_input_tokens: 119000,
+        cache_creation_input_tokens: 990,
+        ephemeral_5m_input_tokens: 0,
+        ephemeral_1h_input_tokens: 990,
+      },
+    }
+  })
+  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true })
+  for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'm', messageCount: 2 })) {
+    // drain the stream
+  }
+  expect(status.at(-1)).toContain('cache 60m ↻')
+
+  // Idle: one ping 3 minutes before expiry renews the clock. (Busy is in warm.test.ts.)
+  await clock.advance(57 * 60 * 1000)
+  expect(forks).toHaveLength(1)
+  expect(forks[0]).toContain('Reply with the single word ok')
+  expect(status.at(-1)).toContain('cache 60m ↻')
+
+  // A ping that writes the cache again stops keep warm, with one toast.
+  cacheRead = 0
+  await clock.advance(57 * 60 * 1000)
+  expect(forks).toHaveLength(2)
+  expect(toasts).toEqual(['Keep warm stopped: a ping wrote the cache again instead of reading it. Your next message starts it again.'])
+  expect(status.at(-1)).toContain('cache 3m')
+  expect(status.at(-1)).not.toContain('↻')
+  await clock.advance(3 * 60 * 1000)
+  expect(forks).toHaveLength(2)
+  expect(logs.filter(l => l.includes('cache tick failed'))).toEqual([])
+})
+
 test('a session resumed after the TTL shows cold and warns at the next tick', async ($, on) => {
   const status: Array<string | undefined> = []
   const toasts: string[] = []
@@ -1072,6 +1135,7 @@ test('the Rules tab toggles hook switches and rules, and sends Why and locked ru
     { key: 'contexture.security', label: 'Security hooks', description: 'Block rm -rf.', kind: 'boolean', value: true, provider: { plugin: 'contexture', tier: 'user' }, isLocked: false },
     { key: 'contexture.edit_checks', label: 'Edit checks', kind: 'boolean', value: false, provider: { plugin: 'contexture', tier: 'user' }, isLocked: false },
     { key: 'contexture-ui.nowLine', label: 'Now line', kind: 'boolean', value: true, provider: { plugin: 'contexture-ui', tier: 'user' }, isLocked: false },
+    { key: 'contexture-ui.keepWarm', label: 'Keep warm', kind: 'boolean', value: false, provider: { plugin: 'contexture-ui', tier: 'user' }, isLocked: false },
     { key: 'theme', label: 'Theme', kind: 'choice', value: 'dark', provider: { plugin: 'engine', tier: 'core' }, isLocked: false },
   ]
   const row = (key: string, extra: object = {}) => ({ key, name: `${key} rule`, scope: [], tier: 'shipped', tiers: ['shipped'], isLocked: false, disabledIn: [], ...extra })
@@ -1101,13 +1165,15 @@ test('the Rules tab toggles hook switches and rules, and sends Why and locked ru
     await ui.press({ key: 'tab-rules' })
     expect(await ui.find({ type: 'Text', text: 'HOOKS · 1 on' })).toBeDefined()
     expect(await ui.find({ key: 'hook-contexture-ui.nowLine' })).toBeUndefined()
+    expect(await ui.find({ key: 'hook-contexture-ui.keepWarm' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: 'RULES · 3 · 1 off' })).toBeDefined()
     await ui.unmount()
   }
 
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   await ui.press({ key: 'hook-contexture.edit_checks' })
-  expect(sets).toEqual([['contexture.edit_checks', true]])
+  await ui.press({ key: 'hook-contexture-ui.keepWarm' })
+  expect(sets).toEqual([['contexture.edit_checks', true], ['contexture-ui.keepWarm', true]])
 
   await ui.press({ key: 'scope-universal' })
   expect((await ui.find({ key: 'rule-universal/git' }))?.props).toMatchObject({ label: 'Off' })

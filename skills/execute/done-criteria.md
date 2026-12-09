@@ -17,6 +17,7 @@ Procedure:
 
 2. For each criterion, assess against the actual implementation. Three verdict shapes — same shape as step verification (3d):
    - **Command-shaped criterion** ("done when `npm run build` exits 0") — run the command through `check-run.mjs -- <cmd>`. Verdict: pass / fail. Exit 3 is not a pass: the command hides its own failure (`|| true`, `; exit 0`); run it without that part.
+   - A command that checks something already built or running passes only after showing the new build is what ran ([new build check](reference.md#new-build-check)). Otherwise: `?` unsure, with what is missing as Evidence.
    - **Artifact-shaped criterion** ("done when file X contains function Y") — Read + Grep. Verdict: pass / fail.
    - **User-attested criterion** ("done when the API feels intuitive", "done when output reads naturally") — no automated check. Mark `unsure, user-attested` and surface for user judgment.
 

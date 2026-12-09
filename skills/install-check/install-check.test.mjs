@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
-import { checkDeps, checkoutVerdict, runChecks, checkHookConfig, checkHooks, checkNode, checkSavedPermissions, hookScripts, installMode, latestTag, secretsInPermissions, updateVerdict } from './install-check.mjs';
+import { checkApiKeyBilling, checkDeps, checkoutVerdict, runChecks, checkHookConfig, checkHooks, checkNode, checkSavedPermissions, checkTranscriptRetention, hookScripts, installMode, latestTag, secretsInPermissions, updateVerdict } from './install-check.mjs';
 
 const tmp = () => mkdtempSync(join(tmpdir(), 'install-check-'));
 
@@ -160,5 +160,51 @@ test('bootstrap update against a real origin: behind warns, ahead does not', asy
     assert.match(ahead.detail, /differs from origin/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('transcript retention: default is info, low is a warning, project beats user', () => {
+  const home = tmp();
+  const cwd = tmp();
+  try {
+    assert.equal(checkTranscriptRetention(home, cwd).status, 'INFO');
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ cleanupPeriodDays: 365 }));
+    assert.equal(checkTranscriptRetention(home, cwd).status, 'PASS');
+    mkdirSync(join(cwd, '.claude'));
+    writeFileSync(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ cleanupPeriodDays: 7 }));
+    const low = checkTranscriptRetention(home, cwd);
+    assert.equal(low.status, 'WARN');
+    assert.match(low.detail, /^cleanupPeriodDays 7 in \.claude\/settings\.local\.json/);
+    writeFileSync(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ cleanupPeriodDays: 0 }));
+    assert.match(checkTranscriptRetention(home, cwd).detail, /at least 1$/);
+    writeFileSync(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ cleanupPeriodDays: '90' }));
+    assert.equal(checkTranscriptRetention(home, cwd).status, 'WARN');
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});
+
+test('api billing: env vars, settings env and apiKeyHelper warn by name only', () => {
+  const home = tmp();
+  const cwd = tmp();
+  try {
+    assert.equal(checkApiKeyBilling({}, home, cwd).status, 'PASS');
+    const env = checkApiKeyBilling({ ANTHROPIC_API_KEY: 'sk-ant-secret' }, home, cwd);
+    assert.equal(env.status, 'WARN');
+    assert.match(env.detail, /ANTHROPIC_API_KEY in the environment/);
+    assert.doesNotMatch(env.detail, /sk-ant-secret/);
+    mkdirSync(join(home, '.claude'));
+    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ apiKeyHelper: '~/bin/key.sh' }));
+    mkdirSync(join(cwd, '.claude'));
+    writeFileSync(join(cwd, '.claude', 'settings.local.json'), JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'tok' } }));
+    const files = checkApiKeyBilling({}, home, cwd);
+    assert.equal(files.status, 'WARN');
+    assert.match(files.detail, /apiKeyHelper in ~\/\.claude\/settings\.json; ANTHROPIC_AUTH_TOKEN in \.claude\/settings\.local\.json env$/);
+    assert.doesNotMatch(files.detail, /key\.sh|tok\b/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(cwd, { recursive: true, force: true });
   }
 });

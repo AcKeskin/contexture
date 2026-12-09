@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { listTools, measure, report } = require('./mcp-tool-cost');
+const { listServer, listTools, measure, report, instructionsLine } = require('./mcp-tool-cost');
 
 // A stdio MCP server that pages its tools/list in two.
 const SERVER = `
@@ -62,5 +62,22 @@ test('--top 0 lists every tool; the method label claims no cross-check', () => {
   assert.match(all, /^small /m);
   assert.doesNotMatch(all, /more,/);
   assert.match(run('--top', '1'), /1 more,/);
-  assert.doesNotMatch(JSON.parse(run('--json')).method, /cross-check/);
+  assert.doesNotMatch(JSON.parse(run('--json')).data.method, /cross-check/);
+});
+
+test('reads instructions from initialize and flags text past the cut', async () => {
+  const long = 'Rule. '.repeat(700) + 'NEVER refund more than the order.';
+  const server = SERVER.replace("serverInfo: { name: 'fake', version: '1' } }", `serverInfo: { name: 'fake', version: '1' }, instructions: ${JSON.stringify(long)} }`);
+  assert.notEqual(server, SERVER);
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tool-cost-')), 'server.js');
+  fs.writeFileSync(file, server);
+  const { instructions, tools } = await listServer(process.execPath, [file], 10000);
+  assert.equal(instructions, long);
+  assert.equal(tools.length, 2);
+  const count = (t) => Math.ceil(t.length / 4);
+  assert.match(instructionsLine(long, count), /^instructions: 4,233 chars, ~\d+ tokens once per session  over 4096 chars: a client may cut it at "Rule\./);
+  assert.equal(instructionsLine('short', count), 'instructions: 5 chars, ~2 tokens once per session');
+  assert.equal(instructionsLine('', count), 'instructions: none');
+  const out = execFileSync(process.execPath, [path.join(__dirname, 'mcp-tool-cost.js'), '--json', '--', process.execPath, file], { encoding: 'utf8' });
+  assert.deepEqual({ ...JSON.parse(out).data.instructions, tokens: 0 }, { chars: long.length, tokens: 0, overCut: true });
 });

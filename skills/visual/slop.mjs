@@ -35,6 +35,7 @@ export const RULES = {
   'ui-int-forms': 'Inputs have labels; a placeholder is not a label.',
   'ui-int-alerts': 'No native alert() or confirm(): they cannot name the action. Show information inline; a confirm names its action.',
   'ui-floor-copy': 'Buttons and links name their action (not "OK" or "Click here"); errors never say "Oops".',
+  'ui-floor-de-emphasis': 'Fade text with a muted color token, not opacity (fine for disabled controls and motion).',
 };
 
 // --- colors --------------------------------------------------------------------------------
@@ -195,6 +196,8 @@ const DETECTORS = [
       && !/aria-label(ledby)?=|\bid=/.test(l) && !/<label\b|aria-label/.test(ctx.content),
   },
   { id: 'ui-int-alerts', kind: 'rule', test: (l, ctx) => ctx.shipped && !ctx.cssOnly && /(^|[^\w.$])(window\.)?(alert|confirm)\(\s*['"`]/.test(l) },
+  // A text class and a plain opacity utility on one element; variants (disabled:, hover:) are state, not de-emphasis.
+  { id: 'ui-floor-de-emphasis', kind: 'rule', test: (l, ctx) => ctx.markup && /\btext-[a-z]/.test(l) && /(^|[\s"'`])opacity-([1-9]\d?)\b/.test(l) && !/transition|animate-/.test(l) },
   { id: 'ui-floor-copy', kind: 'rule', test: (l, ctx) => ctx.shipped && !ctx.cssOnly && VAGUE_COPY.test(l.replace(/(^|[^:])\/\/.*$/, '$1')) },
 ];
 
@@ -263,19 +266,38 @@ export function addedLines(repo, ref) {
   return map;
 }
 
-function tellsOff(repo) {
+// The contract's tells_off and exceptions; both empty without a contract.
+function contractRules(repo) {
   const file = join(repo, '.claude', 'visual', 'contract.json');
-  if (!existsSync(file)) return [];
+  if (!existsSync(file)) return { off: [], exceptions: [] };
+  let c;
   try {
-    return JSON.parse(readFileSync(file, 'utf8')).tells_off || [];
+    c = JSON.parse(readFileSync(file, 'utf8'));
   } catch {
     throw new Error(`cannot read ${file}`);
   }
+  return { off: c.tells_off || [], exceptions: c.exceptions || [] };
+}
+
+// gitignore-style file glob: `**` crosses folders, `*` stays in one, a trailing `/` covers the folder.
+function globRegex(glob) {
+  const g = glob.replace(/\\/g, '/').replace(/^\.\//, '');
+  const body = g.replace(/\/$/, '/**').split(/(\*\*\/?|\*)/).map((part) => {
+    if (part === '**/' || part === '**') return '(?:.*)';
+    if (part === '*') return '[^/]*';
+    return part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
+  }).join('');
+  return new RegExp(`^${body}$`);
+}
+
+/** Rule and tell ids a contract exception allows in this file (repo-relative, forward slashes). */
+export function exceptedIds(exceptions, rel) {
+  return exceptions.filter((e) => (e.files || []).some((g) => globRegex(g).test(rel))).map((e) => e.rule);
 }
 
 /** Scan a repo, or some paths in it, optionally only lines added since `since`. */
 export function scan(repo, { paths = [], since = null, stats = { long: 0 } } = {}) {
-  const off = tellsOff(repo);
+  const { off, exceptions } = contractRules(repo);
   const roots = paths.length ? paths.map((p) => resolve(repo, p)) : [repo];
   let files = [];
   for (const r of roots) {
@@ -292,7 +314,7 @@ export function scan(repo, { paths = [], since = null, stats = { long: 0 } } = {
   for (const f of files) {
     const rel = relative(repo, f).replace(/\\/g, '/');
     if (!EXTS.has(extname(f).toLowerCase())) continue;
-    out.push(...scanText(rel, readFileSync(f, 'utf8'), { off, onlyLines: added ? added.get(rel) : null, stats }));
+    out.push(...scanText(rel, readFileSync(f, 'utf8'), { off: [...off, ...exceptedIds(exceptions, rel)], onlyLines: added ? added.get(rel) : null, stats }));
   }
   return out;
 }
@@ -311,7 +333,7 @@ function report(findings, long) {
     for (const f of list.slice(0, 8)) lines.push(`  ${f.file}:${f.line}  ${f.text}`);
     if (list.length > 8) lines.push(`  ... ${list.length - 8} more`);
   }
-  lines.push(`${findings.length} finding(s)${skipped}. Fix, or mark the line \`slop-ok: <why>\` when the brief asked for it.`);
+  lines.push(`${findings.length} finding(s)${skipped}. Fix, or mark the line \`slop-ok: <why>\` when the brief asked for it; a break the design allows in several places belongs in the contract's \`exceptions\`.`);
   return lines.join('\n');
 }
 

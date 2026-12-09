@@ -38,6 +38,7 @@ const BOOTSTRAP_ONLY = new Set(['bootstrapDrift']);
 
 const BUNDLE_INFO = {
   security: ['Security hooks', 'Block rm -rf on top-level paths, .env writes, and writes outside the project.'],
+  killGuard: ['Kill guard', 'Block pkill, killall, taskkill and Stop-Process on generic names like node or python, which stop other sessions and editors too. Allow names under killGuard.allow in ~/.claude/hook-config.json.'],
   gitDiscipline: ['Git discipline hooks', 'Block force-push to main, global git config edits, and hook-skip flags.'],
   sessionGuard: ['Session guard', 'After /clear or compact, suggest /recap when decisions may not have been saved.'],
   wrapTerminus: ['Wrap recovery', 'After /clear or compact, suggest /wrap when a ship was never wrapped up.'],
@@ -56,6 +57,7 @@ const BUNDLE_INFO = {
   proseLint: ['Prose check', 'After an edit to a README or docs/ page, point out dense AI-style words and long sentences.'],
   skillTrace: ['Skill trace', 'Record each tool call in .claude/trace/ so /flow-check can check skills ran as designed.'],
   testsFresh: ['Tests fresh', 'When a turn ends with code edited after the last test run, ask Claude once to run the tests again or say why not.'],
+  diskGuard: ['Low-disk guard', 'Below 10 GB free (or your limit), run only commands that look, delete or clean.'],
   codemapRefresh: ['Codemap refresh', 'Refresh an out-of-date codemap in the background (untracked codemaps by default), or say it is out of date.'],
 };
 

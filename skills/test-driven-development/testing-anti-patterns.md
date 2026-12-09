@@ -13,9 +13,9 @@ Tests must verify real behavior, not mock behavior. Mocks are a means to isolate
 ## The Iron Laws
 
 ```
-1. NEVER test mock behavior
-2. NEVER add test-only methods to production classes
-3. NEVER mock without understanding dependencies
+1. Don't test mock behavior
+2. Don't add test-only methods to production classes
+3. Don't mock without understanding dependencies
 ```
 
 ## Anti-Pattern 1: Testing Mock Behavior

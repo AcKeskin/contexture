@@ -2,7 +2,7 @@
 'use strict';
 
 // Custom Claude Code statusline. Reads the session JSON on stdin and renders a
-// single line: model | directory | git | context-window% | cost | elapsed | burn.
+// single line: model | directory | git | context-window% | plan limits | cost | elapsed | burn.
 // Self-contained (no deps): JSON + transcript parsing are native, git is one
 // spawn. Every segment is best-effort — a missing/unreadable field drops that
 // segment rather than failing the line, since a crashing statusline shows nothing.
@@ -33,6 +33,7 @@ function main() {
     dirSegment(data),
     gitSegment(data),
     contextSegment(data),
+    limitsSegment(data),
     costSegment(data),
     elapsedSegment(data),
     burnSegment(data),
@@ -161,6 +162,41 @@ function lastContextTokens(transcriptPath) {
 function contextLimit(d) {
   const id = (d.model && (d.model.id || d.model.display_name) || '').toLowerCase();
   return /\[1m\]|\b1m\b/.test(id) ? 1_000_000 : 200_000;
+}
+
+// Plan usage windows (Pro/Max/Ultra only, after the first reply): used % and,
+// at the current pace, when the window runs out before it resets.
+const LIMIT_WINDOWS = [
+  ['five_hour', '5h', 5 * 3600],
+  ['seven_day', '7d', 7 * 86400],
+];
+
+function limitsSegment(d) {
+  const limits = d.rate_limits;
+  if (!limits) return null;
+  const nowSec = Date.now() / 1000;
+  const parts = [];
+  for (const [key, label, lengthSec] of LIMIT_WINDOWS) {
+    const w = limits[key];
+    if (!w || typeof w.used_percentage !== 'number' || typeof w.resets_at !== 'number') continue;
+    const pct = Math.round(w.used_percentage);
+    const outAt = runOutAt(w.used_percentage, w.resets_at, lengthSec, nowSec);
+    let s = `${label} ${pct}%`;
+    if (outAt != null) s += ` out in ${fmtDuration((outAt - nowSec) * 1000)}`;
+    if (pct >= 90) parts.push(C.red(s));
+    else if (outAt != null) parts.push(C.yellow(s));
+    else parts.push(C.dim(s));
+  }
+  return parts.length ? parts.join(' ') : null;
+}
+
+// Straight-line pace since the window opened. null when it lasts to the reset,
+// is already used up, or under a tenth of the window has passed (too early).
+function runOutAt(usedPct, resetsAtSec, lengthSec, nowSec) {
+  const elapsed = lengthSec - (resetsAtSec - nowSec);
+  if (usedPct <= 0 || usedPct >= 100 || elapsed < lengthSec * 0.1) return null;
+  const at = nowSec + ((100 - usedPct) * elapsed) / usedPct;
+  return at < resetsAtSec ? at : null;
 }
 
 function costSegment(d) {

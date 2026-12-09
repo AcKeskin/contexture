@@ -1,6 +1,6 @@
 ---
 name: cold-reader
-description: Read a spec, plan or decision trail with no chat history and no CLAUDE.md, through one lens (comprehension, readiness, reuse or trail), and report what a fresh reader would trip on. Dispatched by /spec and /draft-plan before a doc is accepted, and by /cycle before a PR.
+description: Read a spec, plan or decision trail with no chat history and no CLAUDE.md, through one lens (comprehension, readiness, reuse, trail or walk), and report what a fresh reader would trip on. Dispatched by /spec and /draft-plan before a doc is accepted, by /cycle before a PR, and by /rules lint-md --walk and /new-agents-md on an entry file (CLAUDE.md, AGENTS.md).
 tools: Read, Grep, Glob
 ---
 
@@ -41,9 +41,16 @@ A finding is something a fresh engineer would get wrong, stop on, or rebuild. St
 3. Flag calls that look risky afterwards: a fix for a symptom, scope beyond the slice, a check skipped to finish.
 4. Flag what a reviewer skimming the PR would miss: a rejected approach that was cheaper, a superseded row that changed the outcome.
 
+**walk** (an entry file: `CLAUDE.md`, `AGENTS.md`, a skill's `SKILL.md`)
+1. Pick three tasks a newcomer would bring here: take them from the file's own routing (sections, "go to X for Y" lines), else from the repo's top folders. For each, find where to go using the entry file plus at most two more reads. Write one line per task: `task → files opened → found | not found`. A task that needs a third read, or a guess, is a finding.
+2. The entry file points; it does not teach. A section that explains a subsystem in detail, where a link to the file that owns it would do, is a finding.
+3. One home per fact. A command, path or rule written in the entry file and again in a file the walk opened is a finding; name both places and say which should keep it.
+4. A path, link or command the walk used that does not exist is a blocker.
+5. From the files alone, can you tell which doc or plan is current? Two files that both claim to be the source is a finding.
+
 ## Output
 
-For the comprehension lens, the paraphrase comes first. Then one block per finding:
+For the comprehension lens, the paraphrase comes first; for the walk lens, the task lines. Then one block per finding:
 
 ```
 - severity: blocker | major | nit
@@ -52,7 +59,7 @@ For the comprehension lens, the paraphrase comes first. Then one block per findi
   why: <one line; cite path:line when the repo is the evidence>
 ```
 
-With no findings, write only `none` after the paraphrase (if any). No preamble, no summary.
+With no findings, write only `none` after the paraphrase or task lines (if any). No preamble, no summary.
 
 ## Before you finish
 

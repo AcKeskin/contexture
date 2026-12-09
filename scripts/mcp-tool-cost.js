@@ -7,6 +7,9 @@
 //
 // Starts the server on stdio, asks for tools/list, and counts tokens per tool
 // (name + description + input schema, as the client sends them), biggest first.
+// Also counts the server's `instructions` (sent once per session) and flags text
+// past 4,096 characters: Claude Code was seen cutting there, mid-rule
+// (glassray/good-mcp-server, MIT, read 2026-12-07).
 // Servers that build their list from a live app (mcps/unity, mcps/godot) need
 // that app open, or they list nothing. From Adjureee/mcp-bench (MIT, read 2026-11-30).
 
@@ -15,9 +18,11 @@ const { resolveTokenizer } = require('./lib/tokens');
 
 const TIMEOUT_MS = 30000;
 const LONG_DESC = 150; // tokens: past this, a description is worth trimming first
+const INSTRUCTIONS_CUT = 4096; // characters a client may show of `instructions`
 
 // Minimal MCP client: initialize, then page through tools/list.
-function listTools(cmd, args, timeoutMs = TIMEOUT_MS) {
+// Resolves { instructions, tools }.
+function listServer(cmd, args, timeoutMs = TIMEOUT_MS) {
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, args, { stdio: ['pipe', 'pipe', 'pipe'] });
     const pending = new Map();
@@ -55,7 +60,7 @@ function listTools(cmd, args, timeoutMs = TIMEOUT_MS) {
       }
     });
     (async () => {
-      await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'tool-cost', version: '1' } });
+      const init = await request('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'tool-cost', version: '1' } });
       child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
       const tools = [];
       let cursor;
@@ -64,9 +69,20 @@ function listTools(cmd, args, timeoutMs = TIMEOUT_MS) {
         tools.push(...(page.tools || []));
         cursor = page.nextCursor;
       } while (cursor);
-      finish(null, tools);
+      finish(null, { instructions: (init && init.instructions) || '', tools });
     })().catch((e) => finish(e));
   });
+}
+
+const listTools = (cmd, args, timeoutMs) => listServer(cmd, args, timeoutMs).then((r) => r.tools);
+
+// The `instructions` line: characters, tokens, and a flag past the cut.
+function instructionsLine(text, count) {
+  if (!text) return 'instructions: none';
+  const over = text.length > INSTRUCTIONS_CUT
+    ? `  over ${INSTRUCTIONS_CUT} chars: a client may cut it at "${text.slice(INSTRUCTIONS_CUT - 40, INSTRUCTIONS_CUT).replace(/\s+/g, ' ').trim()}"; put hard rules first`
+    : '';
+  return `instructions: ${text.length.toLocaleString('en-US')} chars, ~${count(text)} tokens once per session${over}`;
 }
 
 function measure(tools, count) {
@@ -94,26 +110,32 @@ function report({ total, rows }, method, top) {
 
 async function main(argv) {
   const sep = argv.indexOf('--');
-  if (sep < 0 || !argv[sep + 1]) {
-    console.error('usage: mcp-tool-cost.js [--top 15|0 for all] [--json] -- <server command> [args...]');
-    process.exit(2);
-  }
+  if (sep < 0 || !argv[sep + 1]) throw Object.assign(new Error('no server command after --'), { code: 'usage' });
   const opts = argv.slice(0, sep);
   const i = opts.indexOf('--top');
   const top = i < 0 || Number.isNaN(Number(opts[i + 1])) ? 15 : Number(opts[i + 1]);
   const tok = resolveTokenizer();
   const method = tok.bpe ? tok.name : 'chars/4 estimate';
-  const tools = await listTools(argv[sep + 1], argv.slice(sep + 2));
+  const { instructions, tools } = await listServer(argv[sep + 1], argv.slice(sep + 2));
   const result = measure(tools, tok.count);
-  if (opts.includes('--json')) console.log(JSON.stringify({ method, ...result }, null, 2));
-  else console.log(report(result, method, top));
+  const instr = { chars: instructions.length, tokens: instructions ? tok.count(instructions) : 0, overCut: instructions.length > INSTRUCTIONS_CUT };
+  if (opts.includes('--json')) console.log(JSON.stringify({ ok: true, data: { method, instructions: instr, ...result } }, null, 2));
+  else console.log(`${instructionsLine(instructions, tok.count)}\n${report(result, method, top)}`);
 }
 
+const USAGE = 'usage: mcp-tool-cost.js [--top 15|0 for all] [--json] -- <server command> [args...]';
+
 if (require.main === module) {
-  main(process.argv.slice(2)).catch((e) => {
-    console.error(`mcp-tool-cost: ${e.message}`);
-    process.exit(1);
+  const argv = process.argv.slice(2);
+  main(argv).catch((e) => {
+    // --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
+    const usage = e.code === 'usage';
+    const sep = argv.indexOf('--');
+    const json = (sep < 0 ? argv : argv.slice(0, sep)).includes('--json');
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: usage ? 'usage' : 'server', message: e.message, hint: usage ? USAGE : 'run the server command by hand and check it starts' } }, null, 2));
+    else console.error(usage ? USAGE : `mcp-tool-cost: ${e.message}`);
+    process.exit(usage ? 2 : 1);
   });
 }
 
-module.exports = { listTools, measure, report };
+module.exports = { listServer, listTools, measure, report, instructionsLine, INSTRUCTIONS_CUT };

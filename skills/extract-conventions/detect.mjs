@@ -19,6 +19,8 @@
 //
 // CLI:  node detect.mjs <file...>            → JSON report to stdout
 //       node detect.mjs --dir <dir>          → sample the dir, then report
+//       --recent-days N (with either)        → also `recentShifts`: axes where files
+//                                              changed in the last N days (git) differ
 // Lib:  import { detectConventions } from './detect.mjs'
 //
 // Confidence thresholds (share of the dominant value over observations):
@@ -28,6 +30,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const HIGH = 0.8;
@@ -270,6 +273,38 @@ export function detectConventions(files) {
   return { filesAnalyzed: read, languages: langs, conventions };
 }
 
+// --- recent shifts ----------------------------------------------------------
+
+// Fewest recently changed files that can show a shift.
+const MIN_RECENT = 3;
+
+// Axes where the recently changed files have a different dominant style than the whole
+// sample: the dominant style may be the old way the code is moving away from.
+// `recent` is a Set of absolute paths. [{ axis, category, label, dominant, recent, recentShare, recentFiles }]
+export function recentShifts(files, recent) {
+  const recentFiles = files.filter((f) => recent.has(path.resolve(f)));
+  if (recentFiles.length < MIN_RECENT) return [];
+  const now = new Map(detectConventions(recentFiles).conventions.map((c) => [c.axis, c]));
+  const out = [];
+  for (const c of detectConventions(files).conventions) {
+    const n = now.get(c.axis);
+    if (!c.dominant || !n || !n.dominant || n.confidence === 'none' || n.dominant === c.dominant) continue;
+    out.push({ axis: c.axis, category: c.category, label: c.label, dominant: c.dominant, recent: n.dominant, recentShare: n.share, recentFiles: recentFiles.length });
+  }
+  return out;
+}
+
+// Absolute paths of files changed in the last `days` days in the git repo holding `dir`,
+// or null outside git.
+export function gitRecent(dir, days) {
+  const top = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' });
+  if (top.status !== 0) return null;
+  const root = top.stdout.trim();
+  const log = spawnSync('git', ['-C', root, 'log', `--since=${days} days ago`, '--name-only', '--format='], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (log.status !== 0) return null;
+  return new Set(log.stdout.split(/\r?\n/).filter(Boolean).map((rel) => path.resolve(root, rel)));
+}
+
 // --- sampling (for --dir) ---------------------------------------------------
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'out', 'target', 'bin', 'obj', '.venv', 'venv', '__pycache__', '.next', 'vendor', 'coverage', '.claude']);
@@ -300,24 +335,37 @@ export function sampleDir(dir, { cap = 30 } = {}) {
 
 function main(argv) {
   const args = argv.slice(2);
-  let files;
-  if (args[0] === '--dir') {
-    files = sampleDir(args[1] || '.');
-  } else {
-    files = args;
+  let recentDays = 0;
+  const at = args.indexOf('--recent-days');
+  if (at !== -1) {
+    recentDays = Number(args[at + 1]);
+    args.splice(at, 2);
+    if (!(recentDays > 0)) {
+      process.stderr.write('--recent-days needs a number of days above 0\n');
+      process.exit(1);
+    }
   }
+  const dir = args[0] === '--dir' ? (args[1] || '.') : null;
+  const files = dir ? sampleDir(dir) : args;
   if (!files.length) {
-    process.stderr.write('usage: detect.mjs <file...> | detect.mjs --dir <dir>\n');
+    process.stderr.write('usage: detect.mjs [--recent-days N] <file...> | detect.mjs [--recent-days N] --dir <dir>\n');
     process.exit(1);
   }
   const report = detectConventions(files);
+  if (recentDays) {
+    const recent = gitRecent(dir || path.dirname(path.resolve(files[0])), recentDays);
+    report.recentShifts = recent ? recentShifts(files, recent) : null;
+    if (!recent) report.recentNote = 'not a git repo: recent shifts not checked';
+  }
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
 }
 
-// Run as CLI only when invoked directly (not when imported). Compare resolved
-// paths — a naive endsWith('detect.mjs') also matches '__verify_detect.mjs'.
-const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';
-const selfPath = path.resolve(fileURLToPath(import.meta.url));
+// Run as CLI only when invoked directly (not when imported). Compare real paths:
+// bootstrap installs skills as symlinks, and a naive endsWith('detect.mjs') also
+// matches '__verify_detect.mjs'.
+const realOf = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const invokedPath = process.argv[1] ? realOf(process.argv[1]) : '';
+const selfPath = realOf(fileURLToPath(import.meta.url));
 if (invokedPath && invokedPath === selfPath) {
   main(process.argv);
 }

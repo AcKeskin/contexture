@@ -52,7 +52,7 @@ Which would you prefer?
 
 ### For Project-Local Directories (.worktrees or worktrees)
 
-**MUST verify directory is ignored before creating worktree:**
+**Verify the directory is ignored before creating the worktree:**
 
 ```bash
 # Check if directory is ignored (respects local, global, and system gitignore)

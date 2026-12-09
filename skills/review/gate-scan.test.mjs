@@ -246,3 +246,21 @@ test('CLI matches the old path of a rename out of a watched path', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('unawaited async assertions in tests are tagged', () => {
+  assert.deepEqual(tagsOf(diff('src/a.test.js', "+  expect(save()).resolves.toBe('ok')")), ['unawaited-assertion']);
+  assert.deepEqual(tagsOf(diff('src/a.test.js', '+  assert.rejects(load())')), ['unawaited-assertion']);
+  assert.deepEqual(tagsOf(diff('e2e/home.spec.ts', "+  expect(page).toHaveURL('/home')")), ['unawaited-assertion']);
+  assert.deepEqual(tagsOf(diff('src/a.test.js', "+  await expect(save()).resolves.toBe('ok')")), []);
+  assert.deepEqual(tagsOf(diff('src/a.test.js', "+  return expect(save()).rejects.toThrow()")), []);
+  assert.deepEqual(tagsOf(diff('src/a.js', "+  expect(save()).resolves.toBe('ok')")), []);
+});
+
+test('fixed waits in tests are tagged', () => {
+  assert.deepEqual(tagsOf(diff('e2e/a.spec.ts', '+  await page.waitForTimeout(2000)')), ['fixed-wait']);
+  assert.deepEqual(tagsOf(diff('tests/test_a.py', '+    time.sleep(1)')), ['fixed-wait']);
+  assert.deepEqual(tagsOf(diff('src/a.test.ts', '+  await new Promise((r) => setTimeout(r, 500))')), ['fixed-wait']);
+  assert.deepEqual(tagsOf(diff('Tests/ATests.cs', '+        await Task.Delay(100);')), ['fixed-wait']);
+  assert.deepEqual(tagsOf(diff('src/a.test.ts', '+  await waitFor(() => screen.getByText(\'Saved\'))')), []);
+  assert.deepEqual(tagsOf(diff('src/a.py', '+    time.sleep(1)')), []);
+});

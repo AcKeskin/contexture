@@ -231,6 +231,9 @@ Files changed most in the last 90 days:
 - **Public surface** — up to 10 exports from the top-ranked files (by inbound edges), 3 per file max. **Callable signatures are kept** (`go — (x: string): void`) — the highest-signal element, so the model can call the API without reading the implementation. Only the `default: ` prefix is stripped. Deduped on the bare name.
 - **Depends on** — alphabetical list of other modules this module imports from (from `## Dependencies`).
 - **Imported by** — alphabetical inverse of `Depends on`.
+- **Changes with** — up to 5 other modules whose files change in the same commits as this module's files (the file-level "changes with" rule: 3+ shared commits, 35%+ of the file's commits, last 365 days) and that neither import nor are imported by it, with the number of such file pairs. Coupling the import graph does not show. Omitted without git history.
+- **Not linked to** — up to 5 modules with a similar folder name (same last segment, or one containing the other at 4+ characters) and no imports or shared commits either way: the module an editor might wrongly reach for (`hooks/` vs `.githooks/`, `mcps/unity/server/` vs `mcps/godot/server/`).
+- **Used from outside** — `## Outside consumers` entries in `codemap.config.md` whose path is in this module: one bullet each, a backticked file or folder path, a dash, then who uses it. Nothing in the tree names these users. A path not in the map is named in the run report (`outside consumers not in the map`): it moved or was deleted.
 - **Internals** — bullets per sub-folder with ≥2 files inside this module, labeled with the top inbound file's purpose (or `N files` when no purpose is available).
 
 **Conventions detected section** — evidence-based, never inferred. A convention fires only when **≥3 distinct classes** share the same explicit marker:
@@ -389,7 +392,10 @@ Written beside `codemap.md` on every non-dry run, uncapped, deterministic (keys 
   "modules": { "<mod>/": {        // every module
     "manifest": "<rel>",            // when the module is a sub-project
     "projects": ["<dir>/"],         // when it stands for many sub-projects
-    "dependsOn": { "<mod>/": 3 } } },
+    "dependsOn": { "<mod>/": 3 },
+    "changesWith": [{ "module": "<mod>/", "files": 2 }],   // same commits, no imports either way; top 5; when any
+    "lookAlike": ["<mod>/"],                                // similar name, no imports or shared commits; top 5; when any
+    "usedFromOutside": [{ "path": "<rel>", "who": "<text>" }] } },  // from ## Outside consumers; when any
   "classes": [{ "name", "kind", "file", "namespace", "extends", "implements", "attributes",
     "fields": [{ "name", "type", "access", "types": ["<named type>"], "owns": true }],
     "methods": ["<public method>"],

@@ -86,7 +86,7 @@ A strong text prompt usually nails these. Use as the diagnostic checklist:
 | **Examples** | What does good look like? | Zero-shot where one example would fix it |
 | **Constraints** | Must-include, must-avoid, length, tone, do-not | No boundaries → drift |
 | **Success criteria** | How is a good answer judged? | Implicit → unmeasurable |
-| **Reasoning cue** | Should it think step-by-step / show work? | Asking for a hard answer with no room to reason |
+| **Reasoning** | Does the task need deliberation, and how is it given? | Hard answer with no room to reason (models without built-in thinking); "think step by step" prose on a thinking model, where effort is the control |
 
 ## Dimensions (Generative media)
 
@@ -113,9 +113,9 @@ These hold across vendors and both families:
 
 1. **Be specific and concrete.** Replace abstractions with the exact thing. "Summarize in 3 bullets for a non-technical exec" beats "summarize nicely."
 2. **State the output contract.** Format, length, structure, and what *not* to include. For LLMs, ask for the exact schema. For media, state aspect ratio / duration / resolution.
-3. **Show, don't just tell.** One or two examples (few-shot) anchor the model far more reliably than adjectives. For media, reference styles/artists/film stocks concretely.
-4. **Give the model room to reason** (text). For anything analytical, allow step-by-step or a scratchpad before the final answer; ask for the answer *last* — a model forced to commit to an answer before reasoning tends to defend the first thing it said rather than work the problem.
-5. **Set boundaries.** Explicit must-include / must-avoid lists prevent drift more reliably than hoping.
+3. **Show, don't just tell.** Examples anchor the model more than adjectives, and it copies their length, tone and shape. Give two or three that differ from each other, labeled illustrative, unless the output format is fixed. For media, reference styles/artists/film stocks concretely.
+4. **Give the model room to reason** (text). On a model with built-in thinking (current Claude with adaptive thinking, other reasoning models), set effort or thinking instead of asking for step-by-step or a scratchpad: the prose makes it write its reasoning out twice. On a model without it, allow reasoning before the final answer and ask for the answer *last* — a model forced to commit first tends to defend the first thing it said.
+5. **Set boundaries.** State the real must-include and must-avoid items, each with its reason. A long list of failures the model wasn't going to make can steer it toward them.
 6. **Provide context the model can't infer.** Paste the data, the prior decision, the audience — don't make it guess.
 7. **One prompt, one job.** Split multi-goal prompts; chained simple prompts beat one tangled mega-prompt.
 8. **Front-load importance** (media especially). Lead with subject and the non-negotiable attributes.

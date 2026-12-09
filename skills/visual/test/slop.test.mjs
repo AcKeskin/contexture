@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } fro
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { scan, scanText, colorFamilies, RULES } from '../slop.mjs';
+import { scan, scanText, colorFamilies, RULES, exceptedIds } from '../slop.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FIX = join(HERE, 'fixtures', 'slop');
@@ -49,6 +49,19 @@ test('a contract tells_off switches a tell off', () => {
   const ids = scan(dir).map((f) => f.id);
   assert.ok(!ids.includes('side-stripe') && !ids.includes('reflex-font'));
   assert.ok(ids.includes('purple-hero-gradient'));
+});
+
+test('a contract exception allows its rule only in the files it names', () => {
+  const dir = repo(['bad.css', 'bad.tsx']);
+  mkdirSync(join(dir, '.claude', 'visual'), { recursive: true });
+  const exceptions = [{ rule: 'glassmorphism', where: 'dock', why: 'always-visible bar blends with the wallpaper', files: ['src/bad.css'] }];
+  writeFileSync(join(dir, '.claude', 'visual', 'contract.json'), JSON.stringify({ exceptions }));
+  const found = scan(dir);
+  assert.ok(!found.some((f) => f.id === 'glassmorphism' && f.file === 'src/bad.css'), 'excepted in the named file');
+  assert.ok(found.some((f) => f.id === 'glassmorphism' && f.file === 'src/bad.tsx'), 'still flagged elsewhere');
+  assert.deepEqual(exceptedIds([{ rule: 'x', files: ['ui/'] }], 'ui/a/b.css'), ['x'], 'a folder covers what is under it');
+  assert.deepEqual(exceptedIds([{ rule: 'x', files: ['src/*.tsx'] }], 'src/a/b.tsx'), [], '* stays in one folder');
+  assert.deepEqual(exceptedIds([{ rule: 'x' }], 'a.css'), [], 'no files: only the critic reads it');
 });
 
 test('slop-ok needs a reason; slop-ok-file skips the file; comments are not copy', () => {
@@ -141,4 +154,15 @@ test('vague copy and native dialogs are flagged, real labels are not', () => {
   assert.deepEqual(ids('tests/a.test.ts', 'alert("x")'), [], 'tests are not shipped');
   assert.deepEqual(ids('a.ts', 'const a = 1; // oops, click here later'), [], 'a trailing comment is not copy');
   assert.deepEqual(ids('a.tsx', '<a href="https://x.dev">click here</a>'), ['ui-floor-copy'], 'a URL is not a comment');
+});
+
+test('text faded with opacity is flagged; disabled, hover and motion are not', () => {
+  const ids = (file, text) => scanText(file, text).map((f) => f.id);
+  assert.deepEqual(ids('a.tsx', '<p className="text-xs opacity-70">Hint</p>'), ['ui-floor-de-emphasis']);
+  assert.deepEqual(ids('a.html', '<p class="text-gray-500 opacity-50">Hint</p>'), ['ui-floor-de-emphasis']);
+  assert.deepEqual(ids('a.tsx', '<button className="text-sm disabled:opacity-40">Go</button>'), []);
+  assert.deepEqual(ids('a.tsx', '<a className="text-sm hover:opacity-80">Go</a>'), []);
+  assert.deepEqual(ids('a.tsx', '<div className="text-sm opacity-0 transition-opacity">Toast</div>'), []);
+  assert.deepEqual(ids('a.tsx', '<p className="text-sm opacity-100">Shown</p>'), []);
+  assert.deepEqual(ids('a.css', '.hint { opacity: 0.6; }'), [], 'css lines are not checked');
 });

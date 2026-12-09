@@ -24,6 +24,132 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-09 — Guard hooks: only the user can arm allow-skip-hooks or run user-only commands, guard messages ask the user, kill guard gets its own switch and allow list, new broad-kill and opt-in low-disk guards; cost: statusline plan usage forecast, install-check warns on API-key billing and short transcript retention, hook-cost.js, MCP instruction length check, cycle stages see their spend cap; review: gate-scan tags unawaited assertions and fixed waits, new correctness questions, removed tests need a stand-in, checks prove the running build is the new one; cycle checks prior-art quotes; one --json reply shape for scripts; new-mcp audit; Keep warm cache option in contexture-ui; codemap Changes with / Used from outside, cold-reader walk lens, legacy and stable-surfaces rules.
+
+_18 added, 83 changed, 0 removed._
+
+### Agents
+- changed `agents/cold-reader.md`
+
+### Architectural rules
+- added `architectural-rules/universal/stable-surfaces.md`
+- changed `architectural-rules/README.md`
+- changed `architectural-rules/ui-craft/craft-floor.md`
+- changed `architectural-rules/universal/prose-authenticity.md`
+- changed `architectural-rules/universal/test-quality.md`
+
+### Bootstrap
+- changed `bootstrap/lib/enablement.js`
+
+### Commands
+- changed `commands/allow-skip-hooks.md`
+- changed `commands/cycle.md`
+- changed `commands/install-check.md`
+- changed `commands/pr-review.md`
+- changed `commands/status.md`
+- changed `commands/visual.md`
+
+### Cross-tool instructions
+- changed `.github/instructions/ui-craft.instructions.md`
+- changed `.github/instructions/universal.instructions.md`
+
+### Docs
+- changed `docs/reference.md`
+- changed `docs/security-hooks.md`
+- changed `docs/skills-catalog.md`
+- changed `docs/statusline.md`
+
+### Hooks
+- added `hooks/broad-kill-blocker.js`
+- added `hooks/broad-kill-blocker.test.js`
+- added `hooks/low-disk-guard.js`
+- added `hooks/low-disk-guard.test.js`
+- added `hooks/tests/statusline.test.js`
+- changed `hooks/env-file-write-blocker.js`
+- changed `hooks/force-push-main-blocker.js`
+- changed `hooks/git-config-write-blocker.js`
+- changed `hooks/hook-skip-blocker.js`
+- changed `hooks/hooks.json`
+- changed `hooks/outside-project-write-blocker.js`
+- changed `hooks/rm-rf-blocker.js`
+- changed `hooks/statusline.js`
+
+### Other
+- added `mods/contexture-ui/hooks/warm.ts`
+- added `mods/contexture-ui/tests/warm.test.ts`
+- added `scripts/cli-json.test.js`
+- added `scripts/hook-cost.js`
+- added `scripts/hook-cost.test.js`
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `copilot/agents/cold-reader.agent.md`
+- changed `cursor/hooks.json`
+- changed `cursor/rules/ui-craft.mdc`
+- changed `cursor/rules/universal.mdc`
+- changed `mods/contexture-ui/README.md`
+- changed `mods/contexture-ui/hooks/cache.ts`
+- changed `mods/contexture-ui/hooks/register.tsx`
+- changed `mods/contexture-ui/hooks/rules.ts`
+- changed `mods/contexture-ui/tests/pane.test.tsx`
+- changed `mods/contexture-ui/types/index.d.ts`
+- changed `scripts/build-plugin.js`
+- changed `scripts/census-shims.js`
+- changed `scripts/mcp-tool-cost.js`
+- changed `scripts/mcp-tool-cost.test.js`
+
+### Settings
+- changed `settings/settings.template.json`
+
+### Skills
+- added `skills/cycle/quote-check.mjs`
+- added `skills/cycle/test/quote-check.test.mjs`
+- added `skills/extract-conventions/test/detect.test.mjs`
+- added `skills/new-mcp/audit.md`
+- added `skills/new-mcp/lib/client-view.js`
+- added `skills/new-mcp/lib/client-view.test.js`
+- added `skills/visual/exceptions.md`
+- changed `skills/cycle/SKILL.md`
+- changed `skills/cycle/cycle-contract.md`
+- changed `skills/cycle/cycle-loop.mjs`
+- changed `skills/cycle/test/cycle-loop.test.mjs`
+- changed `skills/cycle/test/fixtures/stub-claude.mjs`
+- changed `skills/execute/SKILL.md`
+- changed `skills/execute/done-criteria.md`
+- changed `skills/execute/reference.md`
+- changed `skills/extract-conventions/SKILL.md`
+- changed `skills/extract-conventions/detect.mjs`
+- changed `skills/improve-prompt/SKILL.md`
+- changed `skills/install-check/SKILL.md`
+- changed `skills/install-check/install-check.mjs`
+- changed `skills/install-check/install-check.test.mjs`
+- changed `skills/new-agents-md/SKILL.md`
+- changed `skills/new-mcp/SKILL.md`
+- changed `skills/review/angles.md`
+- changed `skills/review/gate-scan.mjs`
+- changed `skills/review/gate-scan.test.mjs`
+- changed `skills/review/gates.md`
+- changed `skills/rules/SKILL.md`
+- changed `skills/rules/claude-md-lint.mjs`
+- changed `skills/systematic-debugging/SKILL.md`
+- changed `skills/systematic-debugging/root-cause-tracing.md`
+- changed `skills/test-driven-development/SKILL.md`
+- changed `skills/test-driven-development/testing-anti-patterns.md`
+- changed `skills/update-codemap/SKILL.md`
+- changed `skills/update-codemap/codemap.mjs`
+- changed `skills/update-codemap/reference.md`
+- changed `skills/update-codemap/spec.md`
+- changed `skills/update-codemap/test/codemap-json.test.mjs`
+- changed `skills/using-git-worktrees/SKILL.md`
+- changed `skills/visual/SKILL.md`
+- changed `skills/visual/align.mjs`
+- changed `skills/visual/slop.mjs`
+- changed `skills/visual/test/fixtures/slop/bad.tsx`
+- changed `skills/visual/test/fixtures/slop/good.tsx`
+- changed `skills/visual/test/slop.test.mjs`
+- changed `skills/visual/test/visual.test.mjs`
+- changed `skills/visual/visual.mjs`
+
 ## 2026-12-05 — ui-craft gets size floors, system settings, dialog and copy rules from Apple HIG, and align checks text and click target sizes; codemap carries class members (signatures, enums, C++ interfaces, ownership); visualise-codemap draws UML class diagrams with owns/uses arrows and stub boxes, and --doc drafts an architecture page from the codemap; codemap adds git history signals (churn, fix commits, co-change), drops guessed import edges, and gate.mjs fails on import cycles and size limits.
 
 _6 added, 24 changed, 0 removed._

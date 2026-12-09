@@ -25,6 +25,16 @@
         }
       ]
     },
+    "killGuard": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/broad-kill-blocker.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
     "gitDiscipline": {
       "PreToolUse": [
         {
@@ -322,6 +332,16 @@
         {
           "hooks": [
             { "type": "command", "command": "node __HOME__/.claude/hooks/tests-fresh.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
+    "diskGuard": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/low-disk-guard.js", "timeout": 5 }
           ]
         }
       ]

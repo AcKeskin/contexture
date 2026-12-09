@@ -6,6 +6,10 @@ Not needed during a run. How execute relates to the other organs, and what to ch
 
 When the project has `.claude/code-gate.json`, run `node ../update-codemap/gate.mjs` after a command-shaped check passes. A new import cycle or a file over a limit fails the step like a failing test. Its fix goes in the code; adding an `accept` entry is weakening the check.
 
+## New build check
+
+When a check runs against something already built or running (a dev server, an installed plugin or mod, a desktop app, a deployed service, an open editor), first show that it runs this change: a version or build id it reports, a hash of the file it serves, or a reload or restart after the build. A check of an old build is not a pass. Report the step as `unverified: could not show the new build ran` and ask, as for a user-attested check. Learned when a mod was tested in a desktop app that bundled an older Claude Code. From Ilexpwh/istack `prove-it-live`.
+
 ## Relationship to other organs
 
 - **prep** — re-invoked on module boundary crossings; prep loads rules, execute honours them per-step.

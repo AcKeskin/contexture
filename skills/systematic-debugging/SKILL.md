@@ -9,9 +9,7 @@ description: Use when a bug, failing or flaky test, or unexpected behavior needs
 
 Random fixes waste time and create new bugs. Quick patches mask underlying issues.
 
-**Core principle:** ALWAYS find root cause before attempting fixes. Symptom fixes are failure.
-
-**Violating the letter of this process is violating the spirit of debugging.**
+**Core principle:** find the root cause before attempting fixes. Symptom fixes are failure.
 
 ## The Iron Law
 
@@ -45,7 +43,7 @@ Use for ANY technical issue:
 
 ## The Four Phases
 
-You MUST complete each phase before proceeding to the next.
+Finish each phase before the next: a fix without a known root cause is a guess.
 
 ### Phase 1: Root Cause Investigation
 
@@ -175,7 +173,7 @@ You MUST complete each phase before proceeding to the next.
    - Simplest possible reproduction
    - Automated test if possible
    - One-off test script if no framework
-   - MUST have before fixing
+   - Have it before fixing
    - Use the `test-driven-development` skill for writing proper failing tests
 
 2. **Implement Single Fix**

@@ -46,7 +46,7 @@ If the scope resolves to zero source files, stop:
 
 ### 2. Detect mechanical conventions (deterministic)
 
-Run [`detect.mjs`](detect.mjs) over the sampled files. It frequency-analyzes **mechanical** conventions — the ones a machine can count without judgment:
+Run [`detect.mjs`](detect.mjs) over the sampled files with `--recent-days 90` (`node <skill-dir>/detect.mjs --recent-days 90 <file...>`). It frequency-analyzes **mechanical** conventions — the ones a machine can count without judgment:
 
 - **Case style** per identifier kind (types, methods/properties, fields, locals, constants) — PascalCase / camelCase / snake_case / SCREAMING_SNAKE, with the dominant style and its share.
 - **Field prefixes** — `m_`, `_`, `s_`, none — measured over data *fields* only (methods/properties/locals don't idiomatically carry a prefix, so including them dilutes the signal), with the dominant prefix and its share.
@@ -58,6 +58,8 @@ For each detected convention, `detect.mjs` returns `{ category, convention, domi
 
 The determinism is the point: the same scope yields the same mechanical report every run. This is what done-criterion #2 means by "detected deterministically" — and why this half is a script, not a model judgment.
 
+**Recent shifts.** With `--recent-days`, the report also has `recentShifts`: axes where the files changed in the last 90 days (git) have a different dominant style than the whole sample, e.g. `m_` overall but `_` in the 3+ recently changed files. A dominant style that new code no longer writes may be the old way; step 3b decides. `recentShifts: null` means the scope is not in git: say so and skip the check.
+
 ### 3. Detect semantic conventions (model judgment, confidence-flagged)
 
 For **semantic** conventions a counter can't capture, judge from the sampled files — but **honestly** (an audit is complete only for the classes it actually checked):
@@ -67,6 +69,23 @@ For **semantic** conventions a counter can't capture, judge from the sampled fil
 - **Test conventions** — naming, arrange/act/assert structure, fixture style (when tests are in scope).
 
 Every semantic convention is **explicitly labelled lower-confidence** and presented under a heading distinct from the deterministic ones. **Never present an inferred convention as observed fact.** State what was actually seen ("18 of 22 sampled public methods have an XML doc comment") and let the share carry the claim — do not assert a convention an absent pattern would contradict. If a semantic axis shows no clear pattern, say so; do not manufacture one.
+
+### 3b. Legacy check: the docs win over the code
+
+A dominant pattern is not always the house style; it can be the old way the team is moving off. Before the gate:
+
+- **Read the written guidance** for the scope: `CLAUDE.md`, `AGENTS.md`, `DESIGN.md`, a design or contributing doc, the `/visual` contract. A convention they forbid or call legacy is not codified, however dominant. It goes on the legacy list with the doc line that says so.
+- **Read `recentShifts`.** Each shift is a question for the gate, not a verdict: the recent files may be one person's habit.
+
+At the gate, show each candidate under its category:
+
+```
+- Field prefix: m_ (high — 41/44)   ⚠ legacy? the 6 files changed in the last 90 days use _ (5/6)
+    (n)ew — codify _ and list m_ as legacy  /  (d)ominant — codify m_  /  (s)kip this axis
+- Colors: hex values in components (high)   ⚠ legacy: DESIGN.md:12 says tokens only
+```
+
+The written file gets a `## Legacy, do not copy` section: one bullet per legacy pattern with where it still lives and what to use instead (`m_ fields (Player.cs, Inventory.cs): use _`). New code never copies a pattern from it, and `/review` flags a new use. Existing uses are not rewritten by this skill.
 
 ### 4. Per-category propose-confirm-commit gate
 

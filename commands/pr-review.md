@@ -1,5 +1,6 @@
 ---
 description: Alias for /review --pr — review a GitHub PR from one or more angles. No GitHub posting.
+disable-model-invocation: true
 ---
 
 Run the `review` skill with `--pr` and the same arguments.

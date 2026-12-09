@@ -160,6 +160,51 @@ export function checkSavedPermissions(home, cwd) {
     : pass('saved-permissions', 'no secrets in saved permission rules');
 }
 
+// Claude Code deletes session transcripts older than `cleanupPeriodDays` (default 30)
+// at startup. ClauDeck's thread history, the contexture-ui Agents tab and session
+// search read those files. From dwisiswant0/cluede (read 2026-12-07).
+export const TRANSCRIPT_DAYS_DEFAULT = 30;
+export function checkTranscriptRetention(home, cwd) {
+  const files = [
+    [join(cwd, '.claude', 'settings.local.json'), '.claude/settings.local.json'],
+    [join(cwd, '.claude', 'settings.json'), '.claude/settings.json'],
+    [join(home, '.claude', 'settings.json'), '~/.claude/settings.json'],
+  ];
+  const fix = 'set "cleanupPeriodDays" in ~/.claude/settings.json, for example 365';
+  for (const [file, label] of files) {
+    const days = readJson(file).value?.cleanupPeriodDays;
+    if (days === undefined) continue;
+    if (typeof days !== 'number' || days < 1) return warn('transcripts', `cleanupPeriodDays in ${label} is ${JSON.stringify(days)}; Claude Code wants a number of days, at least 1`, fix);
+    if (days < TRANSCRIPT_DAYS_DEFAULT) return warn('transcripts', `cleanupPeriodDays ${days} in ${label}: transcripts older than ${days} days are deleted`, fix);
+    return pass('transcripts', `kept ${days} days (cleanupPeriodDays in ${label})`);
+  }
+  return info('transcripts', `kept ${TRANSCRIPT_DAYS_DEFAULT} days, the default; older sessions are deleted at startup. To keep them longer, ${fix}.`);
+}
+
+// An API key or token in the environment, or an apiKeyHelper, makes Claude Code bill
+// that key instead of the Pro/Max plan the user signed in with. Names only, never values.
+// From KsiazeKochel/mac-agent-guards (api-key-guard, read 2026-12-08).
+export const BILLING_VARS = ['ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN'];
+export function checkApiKeyBilling(env, home, cwd) {
+  const found = BILLING_VARS.filter((v) => env[v]).map((v) => `${v} in the environment`);
+  const files = [
+    [join(home, '.claude', 'settings.json'), '~/.claude/settings.json'],
+    [join(home, '.claude', 'settings.local.json'), '~/.claude/settings.local.json'],
+    [join(cwd, '.claude', 'settings.json'), '.claude/settings.json'],
+    [join(cwd, '.claude', 'settings.local.json'), '.claude/settings.local.json'],
+  ];
+  for (const [file, label] of files) {
+    const settings = readJson(file).value;
+    if (!settings) continue;
+    for (const v of BILLING_VARS) if (settings.env?.[v]) found.push(`${v} in ${label} env`);
+    if (settings.apiKeyHelper) found.push(`apiKeyHelper in ${label}`);
+  }
+  return found.length
+    ? warn('api-billing', `requests may bill an API key, not your plan: ${found.join('; ')}`,
+      'if you mean to use your Pro/Max plan, remove it and run /login; if you pay by API key, ignore this')
+    : pass('api-billing', 'no API key or apiKeyHelper set; requests use the signed-in account');
+}
+
 export function compareVersions(a, b) {
   const pa = String(a).replace(/^v/, '').split('.').map(Number);
   const pb = String(b).replace(/^v/, '').split('.').map(Number);
@@ -219,7 +264,7 @@ export function latestTag(lsRemote) {
   return versions.sort(compareVersions).pop() ?? null;
 }
 
-export async function runChecks({ root, home, cwd, offline }) {
+export async function runChecks({ root, home, cwd, offline, env = process.env }) {
   const mode = installMode(root, home);
   const version = readJson(join(root, '.claude-plugin', 'plugin.json')).value?.version;
   const results = [
@@ -229,6 +274,8 @@ export async function runChecks({ root, home, cwd, offline }) {
     checkHookConfig(home),
     checkMcp(root),
     checkSavedPermissions(home, cwd),
+    checkTranscriptRetention(home, cwd),
+    checkApiKeyBilling(env, home, cwd),
     ...checkDeps(root, mode),
     await checkUpdate(root, mode, offline),
   ];
@@ -239,7 +286,8 @@ export async function runChecks({ root, home, cwd, offline }) {
 async function main(args) {
   const root = join(dirname(realpathSync(fileURLToPath(import.meta.url))), '..', '..');
   const results = await runChecks({ root: realpathSync(root), home: homedir(), cwd: process.cwd(), offline: args.includes('--offline') });
-  if (args.includes('--json')) console.log(JSON.stringify(results, null, 2));
+  // --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
+  if (args.includes('--json')) console.log(JSON.stringify({ ok: true, data: results }, null, 2));
   else {
     for (const r of results) {
       console.log(`${r.status.padEnd(4)} ${r.name}: ${r.detail}`);
@@ -250,4 +298,11 @@ async function main(args) {
 }
 
 // realpath: skills are often installed as symlinks, and import.meta.url is the real path.
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+  const args = process.argv.slice(2);
+  main(args).catch((e) => {
+    if (args.includes('--json')) console.log(JSON.stringify({ ok: false, error: { code: 'run', message: e.message, hint: 'run without --json for the full error' } }, null, 2));
+    else console.error(e);
+    process.exit(2);
+  });
+}

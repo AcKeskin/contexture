@@ -9,6 +9,7 @@ Belt-and-braces on top of Claude Code's built-in permission classifier. Protecti
 | Hook | Event / Matcher | What it blocks |
 | --- | --- | --- |
 | `rm-rf-blocker.js` | `PreToolUse` / `Bash` | `rm -rf` on `/`, `~`, `$HOME`, `.`, `..`, the project root or its ancestors, a top-level system directory, `.git`, `~/.claude`, `~/.ssh`; a target that starts with an unguarded `$VAR` or `$(...)` (`"${D:?}"` is allowed); `dir/*` judged as `dir`; `cd X && rm -rf Y` resolved against X; `find -delete` with no `-name`/`-path` test before it; a `cd` inside `( )` stays there. Analyzed per chained/piped segment (incl. `$(...)`, backticks, quoted strings); case-insensitive on Windows, understands MSYS `/c/...` |
+| `broad-kill-blocker.js` | `PreToolUse` / `Bash\|PowerShell` | `pkill`, `killall`, `taskkill /IM` and `Stop-Process -Name` on a generic program name (`node`, `python`, `bun`, `java`, `chrome`, `code`, `claude`, ...) or a wildcard; `pkill -f` with a pattern under 3 characters; `kill -1` / `kill -- -1`. These stop other sessions, editors and dev servers too. A pid, or a pattern that names the script (`pkill -f "node server.js"`), is allowed. Its own switch (`killGuard`, on by default; Kill guard in `/config` and the Rules tab). Names you mean to kill by name: `"killGuard": { "allow": ["chrome"] }` in `~/.claude/hook-config.json`. From mac-agent-guards |
 | `env-file-write-blocker.js` | `PreToolUse` / `Write\|Edit\|MultiEdit\|NotebookEdit` | Writes to `.env*`, `*credentials*`, `*secrets*`, `*api_keys*`, `*.pem`, `*.key`, `*.p12`, `*.pfx` |
 | `outside-project-write-blocker.js` | `PreToolUse` / `Write\|Edit\|MultiEdit\|NotebookEdit` | Writes whose resolved path is not under `$CLAUDE_PROJECT_DIR`, `~/.claude/`, or `tmpdir()` |
 | `force-push-main-blocker.js` | `PreToolUse` / `Bash` | `git push --force` / `-f` / `--force-with-lease` to `main` / `master` (or ambiguous push while on main) |
@@ -78,7 +79,7 @@ Supplying this key replaces the default `["main", "master"]` list — include th
 
 ### hook-skip-blocker — explicit arming
 
-Never edit `settings.local.json` for this one. Use the slash command:
+Never edit `settings.local.json` for this one. Use the slash command (user only: it sets `disable-model-invocation`, so Claude can't arm it):
 
 - `/allow-skip-hooks` — permit next 1 call.
 - `/allow-skip-hooks 3` — permit next 3.

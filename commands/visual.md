@@ -1,5 +1,6 @@
 ---
 description: Visual organ for UI projects. One design contract (tokens, references, screen states), captures by named state, deterministic checks, and a fresh critic that decides within the contract while you review after.
+disable-model-invocation: true
 ---
 
 Run the `visual` skill.

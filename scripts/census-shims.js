@@ -63,6 +63,19 @@ function main() {
     problems.push(`missing shim: skills/${skill}/SKILL.md has no commands/${skill}.md (add the shim, or list it in SKILL_NO_SHIM)`);
   }
 
+  // 3. A shim must not let Claude run what its skill keeps user-only. In a
+  //    bootstrap install the shim is listed beside the skill, so a user-only
+  //    skill (or an alias, which only duplicates a listed name) needs the shim
+  //    flagged too.
+  const userOnly = (file) => /^disable-model-invocation:\s*true\s*$/m.test(fs.readFileSync(file, 'utf8').split(/\n---/)[0]);
+  for (const shim of shims) {
+    const skillFile = path.join(SKILLS_DIR, shim, 'SKILL.md');
+    const needs = Boolean(SHIM_EXCEPTIONS[shim]) || (fs.existsSync(skillFile) && userOnly(skillFile));
+    if (needs && !userOnly(path.join(COMMANDS_DIR, `${shim}.md`))) {
+      problems.push(`user-only leak: commands/${shim}.md lacks disable-model-invocation: true (its skill is user-only, or it is an alias)`);
+    }
+  }
+
   if (problems.length) {
     process.stderr.write(`shim census: ${problems.length} drift(s)\n`);
     for (const p of problems) process.stderr.write(`  - ${p}\n`);

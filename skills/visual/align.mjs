@@ -273,30 +273,41 @@ function flag(args, name, fallback) {
 }
 
 async function main(args) {
+  const json = args.includes('--json');
   const tol = Number(flag(args, '--tol', DEFAULT_TOL));
   const url = flag(args, '--url');
-  const file = args.find((a, i) => !a.startsWith('--') && !String(args[i - 1]).startsWith('--'));
-  if (!url && !file) {
-    console.error('usage: align.mjs <boxes.json> [--tol 3] [--sizes sizes.json] | --url <url> [--width 1280] [--out boxes.json] [--min-text 11] [--min-target 24]');
-    process.exit(2);
-  }
+  const file = args.find((a, i) => !a.startsWith('--') && (i === 0 || !args[i - 1].startsWith('--') || args[i - 1] === '--json'));
+  if (!url && !file) throw Object.assign(new Error('no boxes file or --url given'), { code: 'usage' });
   const read = (f) => JSON.parse(readFileSync(f, 'utf8'));
   const got = url ? await capture(url, Number(flag(args, '--width', 1280))) : { boxes: read(file), sizes: flag(args, '--sizes') ? read(flag(args, '--sizes')) : null };
   if (url && flag(args, '--out')) writeFileSync(flag(args, '--out'), JSON.stringify(got.boxes, null, 2));
   const misses = nearMisses(got.boxes, tol);
+  const small = got.sizes ? smallSizes(got.sizes, { minText: Number(flag(args, '--min-text', MIN_TEXT)), minTarget: Number(flag(args, '--min-target', MIN_TARGET)) }) : [];
+  if (misses.length || small.length) process.exitCode = 1;
+  if (json) {
+    console.log(JSON.stringify({ ok: true, data: { boxes: got.boxes.length, tol, nearMisses: misses, small: got.sizes ? small : null } }, null, 2));
+    return;
+  }
   const lines = format(misses);
   for (const line of lines) console.log(line);
   console.log(`${got.boxes.length} boxes, ${lines.length} near misses (1-${tol}px)`);
-  let small = [];
   if (got.sizes) {
-    small = smallSizes(got.sizes, { minText: Number(flag(args, '--min-text', MIN_TEXT)), minTarget: Number(flag(args, '--min-target', MIN_TARGET)) });
     const sizeLines = formatSizes(small);
     for (const line of sizeLines) console.log(line);
     console.log(`${sizeLines.length} under the size floor`);
   }
-  if (misses.length || small.length) process.exitCode = 1;
 }
 
+const USAGE = 'usage: align.mjs <boxes.json> [--tol 3] [--sizes sizes.json] | --url <url> [--width 1280] [--out boxes.json] [--min-text 11] [--min-target 24] [--json]';
+
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
-  main(process.argv.slice(2)).catch((e) => { console.error(`align: ${e.message}`); process.exit(2); });
+  const args = process.argv.slice(2);
+  main(args).catch((e) => {
+    // --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
+    const code = e.code === 'usage' ? 'usage' : 'run';
+    const hint = code === 'usage' ? USAGE : /playwright/.test(e.message) ? 'npm i -g playwright, or pass a boxes file' : 'check the boxes file is the JSON align.mjs --out writes';
+    if (args.includes('--json')) console.log(JSON.stringify({ ok: false, error: { code, message: e.message, hint } }, null, 2));
+    else console.error(code === 'usage' ? USAGE : `align: ${e.message}`);
+    process.exit(2);
+  });
 }

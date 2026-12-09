@@ -1,5 +1,6 @@
 ---
 description: Unattended dev-cycle loop. Set it up once; it then runs cycle after cycle (audit with online prior art, plan, implement, review/fix, draft PR) while you are away. Watch or jump in any time.
+disable-model-invocation: true
 ---
 
 Run the `cycle` skill.

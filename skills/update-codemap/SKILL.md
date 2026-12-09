@@ -68,7 +68,7 @@ The script honors `$CLAUDE_PROJECT_DIR`, reads `.claude/codemap.config.md` (skip
 
 `codemap.mjs` implements the procedure; you run it, you don't re-implement it. The full spec (file list and skip rules, per-language extraction, the output layout, atomic write, the diff summary) is in [spec.md](spec.md). Read it when a run's output looks wrong or when changing the script.
 
-After a run, pass on the script's diff summary (files added and removed, purpose and export changes, or the initial-scan line) and say if a config file was applied.
+After a run, pass on the script's diff summary (files added and removed, purpose and export changes, or the initial-scan line) and say if a config file was applied. Pass on an "outside consumers not in the map" line too.
 
 ## Per-project config file format
 
@@ -105,6 +105,10 @@ Full example:
 - Infrastructure: persistence, http, adapters
 - Presentation: ui, web, mobile
 
+## Outside consumers
+
+- `scripts/nightly.ps1` — Task Scheduler runs it every night
+
 ## Auto-update
 
 - enabled: true
@@ -117,13 +121,10 @@ Full example:
 - `## Vendored` — bullet list of backtick-quoted gitignore-style globs. Files under these patterns are scanned for tree structure but get `<vendored>` as their purpose line and no `exports:` entry. Imports out of vendored files are not emitted into `## Dependencies` / `## File deps`. Use this for in-tree third-party SDKs (e.g. bundled OpenXR headers) that you want represented in the tree but not as part of the project's surface area. Imports *into* vendored files (e.g. project code that `#include`s a bundled header) still produce edges — vendored is about ownership of the file, not visibility.
 - `## Modules` — replaces sub-project detection. Backtick-quoted folder patterns (`*` one segment, `**` any, matched against the whole folder path from the root) name module folders, and `depth: N` makes every folder N levels deep a module. A file belongs to the deepest module folder holding it, else its top-level folder.
 - `## Layers` — `<LayerName>: <module>, <module>, ...` per bullet. Module names as the codemap lists them (a top-level folder or a sub-project folder). Surfaces in the codemap's `## Layers` section and is consumed by `visualise-codemap` to cluster L1 nodes.
+- `## Outside consumers` — `- \`path\` — who uses it` per thing outside the repo that points in (scheduled job, other repo, absolute-path config). Shown on its module as `**Used from outside:**`; see [spec.md](spec.md). Ask the owner once when it is missing and a change moves files.
 - `## Auto-update` — `enabled: true` (or `- enabled: true`) opts the project into the codemap-dirty hook. The hook touches `.claude/codemap.dirty` on any project-tree write so the next `/update-codemap` run knows the codemap is stale. Anything other than `enabled: true` (missing line, `enabled: false`, missing section) keeps the project opt-out — no sentinel is ever written. The hook is registered globally; this section is the per-project gate. `refresh` controls background regeneration by the `codemap-refresh` hook at session start and after each turn, whenever git shows files changed since the codemap was written. Unset, it is on when git doesn't track `.claude/codemap.md` and off when it does, so a committed codemap doesn't churn; `refresh: true` or `refresh: false` overrides. It is incremental (extraction cache) and needs this skill's tree-sitter deps (`npm install` here); without them the hook only advises, so a refresh never downgrades to the regex fallback.
 
-**Glob semantics (Skip and Vendored):**
-- `*` matches a single path segment.
-- `**` crosses segments.
-- A trailing `/` makes the pattern directory-anchored — `Library/` matches the `Library` directory itself and everything under it.
-- Patterns match relative to the project root. A pattern without a leading `**/` or `/` still matches at any depth (gitignore-compatible).
+Glob semantics (Skip and Vendored) are in [reference.md](reference.md).
 
 Notes:
 - Headings are exact, case-sensitive.

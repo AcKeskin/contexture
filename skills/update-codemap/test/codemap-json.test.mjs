@@ -239,3 +239,35 @@ test('an include that matches two files equally gets no edge and is counted', ()
   assert.equal(json.ambiguousImports.count, 1);
   assert.deepEqual(json.ambiguousImports.examples[0], { from: 'tools/main.cpp', target: 'config.h', candidates: ['engine/audio/config.h', 'engine/render/config.h'] });
 });
+
+test('modules list what changes with them, look-alikes they do not touch, and outside users', () => {
+  const root = project({
+    'api/server.ts': "import { check } from '../auth/check';\nexport const serve = () => check();\n",
+    'auth/check.ts': 'export const check = () => true;\n',
+    'oauth/token.ts': 'export const token = () => 1;\n',
+    'billing/run.ts': 'export const run = () => 0;\n',
+    '.claude/codemap.config.md': '# Codemap config\n\n## Outside consumers\n\n- `billing/run.ts` — Task Scheduler runs it nightly\n- `gone/x.ts` — old cron\n',
+  });
+  git(root, ['init', '-q']);
+  git(root, ['add', '.']);
+  git(root, ['commit', '-qm', 'start']);
+  for (let i = 1; i <= 3; i++) {
+    fs.appendFileSync(path.join(root, 'api/server.ts'), `export const s${i} = ${i};\n`);
+    fs.appendFileSync(path.join(root, 'billing/run.ts'), `export const r${i} = ${i};\n`);
+    git(root, ['commit', '-qam', `step ${i}`]);
+  }
+  const log = run(root);
+  assert.match(log, /outside consumers not in the map \(## Outside consumers\): gone\/x\.ts/);
+  const md = fs.readFileSync(path.join(root, '.claude', 'codemap.md'), 'utf8');
+  const block = (m) => md.split(/^### /m).find((b) => b.startsWith(m)) || '';
+  assert.match(block('api'), /\*\*Changes with:\*\* billing\/? \(1 file\) — same commits/);
+  assert.match(block('billing'), /\*\*Changes with:\*\* api\/? \(1 file\)/);
+  assert.match(block('billing'), /\*\*Used from outside:\*\* `billing\/run\.ts` \(Task Scheduler runs it nightly\)/);
+  assert.match(block('auth'), /\*\*Not linked to:\*\* oauth\/? — similar name/);
+  assert.doesNotMatch(block('api'), /Not linked to/);
+  const json = JSON.parse(fs.readFileSync(path.join(root, '.claude', 'codemap.json'), 'utf8'));
+  const mod = (name) => json.modules[Object.keys(json.modules).find((k) => k.replace(/\/$/, '') === name)];
+  assert.deepEqual(mod('auth').lookAlike.map((m) => m.replace(/\/$/, '')), ['oauth']);
+  assert.equal(mod('billing').usedFromOutside[0].who, 'Task Scheduler runs it nightly');
+  assert.equal(mod('auth').changesWith, undefined);
+});

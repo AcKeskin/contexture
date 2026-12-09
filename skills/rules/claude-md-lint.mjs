@@ -78,14 +78,22 @@ export function lint(root) {
 }
 
 function main(args) {
-  const root = resolve(args[0] ?? process.cwd());
+  const json = args.includes('--json');
+  const root = resolve(args.find((a) => a !== '--json') ?? process.cwd());
+  if (!existsSync(root)) {
+    // --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: 'read', message: `no such folder: ${root}`, hint: 'pass the project root, or run from it' } }, null, 2));
+    else console.error(`claude-md-lint: no such folder: ${root}`);
+    process.exit(2);
+  }
   const files = guidanceFiles(root);
-  if (!files.length) { console.log('no CLAUDE.md or AGENTS.md found'); return; }
   const found = files.flatMap((f) => lintFile(f, root));
-  for (const f of found) console.log(`${f.kind.padEnd(9)} ${f.file}:${f.n} ${f.detail}`);
   const bad = found.filter((f) => f.kind !== 'CHECKABLE').length;
-  console.log(`checked ${files.length} files: ${bad} stale or broken, ${found.length - bad} checkable`);
   if (bad) process.exitCode = 1;
+  if (json) { console.log(JSON.stringify({ ok: true, data: { files: files.map((f) => relative(root, f) || f), findings: found } }, null, 2)); return; }
+  if (!files.length) { console.log('no CLAUDE.md or AGENTS.md found'); return; }
+  for (const f of found) console.log(`${f.kind.padEnd(9)} ${f.file}:${f.n} ${f.detail}`);
+  console.log(`checked ${files.length} files: ${bad} stale or broken, ${found.length - bad} checkable`);
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main(process.argv.slice(2));

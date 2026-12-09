@@ -1,7 +1,7 @@
 // Prompt-cache clock: when the main loop last sent a request, how long the
 // cache lives, and how big the context it would rewrite is. Pure: no $.
 // Idea from karanb192/cache-tax (MIT); this keeps only the countdown and the
-// warning, and never pings to keep the cache warm.
+// warning. The opt-in ping that keeps it warm is in warm.ts.
 
 import type { CacheClock } from '../types'
 
