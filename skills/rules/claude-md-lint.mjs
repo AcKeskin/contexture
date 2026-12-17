@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 // Lint a project's agent guidance: CLAUDE.md, AGENTS.md and .claude/CLAUDE.md files.
 //
-//   node claude-md-lint.mjs [root]
+//   node claude-md-lint.mjs [root | file] [--json] [--rules]
 //
 // STALE      a backticked path that no longer exists
 // LINK       a relative markdown link to a missing file
 // CHECKABLE  a rule a hook or check could enforce instead of prose (always/never + a command)
+// RULE       with --rules: every bullet or order line, for /rules lint-md --sort to classify
 // Exit 1 when a STALE or LINK line was printed, else 0. Read-only.
 // From itsthecsguy/ratchet `lint` (MIT, read 2026-11-30).
 
-import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,6 +23,7 @@ const HEDGE = /\bif (present|it exists|any)\b|\bgenerat(e|ed|es)\b|\bcreates?\b|
 // A rule line: a short bullet or sentence that opens with an order.
 const RULE = /^\s*([-*]|\d+\.)?\s*(\*\*)?(always|never|must|do not|don't|use|prefer|only|run)\b/i;
 const RULE_MAX = 240;
+const BULLET = /^\s*([-*]|\d+\.)\s+\S/;
 const COMMANDISH = /^(npm|pnpm|yarn|bun|npx|pip|uv|poetry|cargo|go|dotnet|git|gh|make|docker|kubectl|terraform|python\d?|node|pytest|jest|vitest|rm|curl)\b|^--?[\w-]+$/;
 
 export function guidanceFiles(root) {
@@ -52,6 +54,17 @@ function proseLines(text) {
 
 const exists = (p, bases) => bases.some((b) => existsSync(resolve(b, p)));
 
+// Every bullet or order line with its size, so the model sorts a fixed list instead of skimming.
+export function ruleLines(file, root) {
+  return proseLines(readFileSync(file, 'utf8'))
+    .filter(({ line }) => BULLET.test(line) || RULE.test(line))
+    .map(({ n, line }) => {
+      // Anchors (<!-- id: x -->) are stripped before the rule reaches context, so they don't count.
+      const text = line.replace(/<!--.*?-->/g, '').replace(/^\s*([-*]|\d+\.)\s+/, '').trim();
+      return { kind: 'RULE', file: relative(root, file) || file, n, chars: text.length, detail: text };
+    });
+}
+
 export function lintFile(file, root) {
   const bases = [dirname(file), root];
   const found = [];
@@ -79,14 +92,24 @@ export function lint(root) {
 
 function main(args) {
   const json = args.includes('--json');
-  const root = resolve(args.find((a) => a !== '--json') ?? process.cwd());
-  if (!existsSync(root)) {
+  const rules = args.includes('--rules');
+  const target = resolve(args.find((a) => !a.startsWith('--')) ?? process.cwd());
+  if (!existsSync(target)) {
     // --json reply (docs/reference.md): {ok: true, data} or {ok: false, error: {code, message, hint}}.
-    if (json) console.log(JSON.stringify({ ok: false, error: { code: 'read', message: `no such folder: ${root}`, hint: 'pass the project root, or run from it' } }, null, 2));
-    else console.error(`claude-md-lint: no such folder: ${root}`);
+    if (json) console.log(JSON.stringify({ ok: false, error: { code: 'read', message: `no such path: ${target}`, hint: 'pass the project root or a file, or run from the root' } }, null, 2));
+    else console.error(`claude-md-lint: no such path: ${target}`);
     process.exit(2);
   }
-  const files = guidanceFiles(root);
+  const isFile = statSync(target).isFile();
+  const root = isFile ? dirname(target) : target;
+  const files = isFile ? [target] : guidanceFiles(root);
+  if (rules) {
+    const found = files.flatMap((f) => ruleLines(f, root));
+    if (json) { console.log(JSON.stringify({ ok: true, data: { files: files.map((f) => relative(root, f) || f), rules: found } }, null, 2)); return; }
+    for (const f of found) console.log(`${f.file}:${f.n} (${f.chars}) ${f.detail}`);
+    console.log(`${found.length} rule lines, ${found.reduce((a, f) => a + f.chars, 0)} chars in ${files.length} files`);
+    return;
+  }
   const found = files.flatMap((f) => lintFile(f, root));
   const bad = found.filter((f) => f.kind !== 'CHECKABLE').length;
   if (bad) process.exitCode = 1;

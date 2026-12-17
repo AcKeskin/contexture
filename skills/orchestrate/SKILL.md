@@ -1,6 +1,7 @@
 ---
 name: orchestrate
 description: "Goal-directed orchestration and convergence for concurrent work: turns one goal into parallel agent work and verifies it back into one result. Use on /orchestrate or when the user asks to split a goal across agents or set up worktrees for several branches. Mode A only — never auto-fires."
+disable-model-invocation: true
 ---
 
 # Orchestrate
@@ -19,7 +20,7 @@ leave open.
   That is the wrong shape for a *single goal decomposed into interdependent parts*, where
   the hard work is **convergence**, not collection.
 
-`/orchestrate` is a **caller** of both — it adds decompose (Q1), place (Q2), keep-on-track
+`/orchestrate` is a **caller** of both — it adds a goal check (Q0), decompose (Q1), place (Q2), keep-on-track
 (Q3.5), and converge (Q4) *around* them. It never re-implements dispatch mechanics or
 worktree setup.
 
@@ -49,12 +50,16 @@ expensive; the user must opt in.
 
 ## The protocol
 
-`/orchestrate` walks four questions plus a keep-on-track discipline, surfacing decisions
+`/orchestrate` walks a goal check, four questions and a keep-on-track discipline, surfacing decisions
 rather than acting silently:
 
 ```
-Q1 DECOMPOSE → Q2 PLACE → Q3 DISPATCH → (Q3.5 KEEP ON TRACK) → Q4 CONVERGE
+Q0 GOAL → Q1 DECOMPOSE → Q2 PLACE → Q3 DISPATCH → (Q3.5 KEEP ON TRACK) → Q4 CONVERGE
 ```
+
+### Q0 — Goal check
+
+Before Q1, read [goal-check.md](goal-check.md) and follow it: the goal names its outcome, the evidence that proves it and a threshold. Never fan out an unchecked goal.
 
 ### Q1 — Decompose
 
@@ -148,34 +153,13 @@ depth annotation):
 
 The unit's task content itself takes dispatch's *delegation brief* shape (Goal · Files ·
 Constraints · Acceptance · Verify, pointers not pastes) — dispatch owns that contract;
-these six elements ride alongside it.
+these six elements ride alongside it. Acceptance and Verify come from the unit's share of
+the Q0 goal statement.
 
 **Scope is stated positively and fenced by placement** — see Overview finding 2. Positive
 scope guides attention; the Q2 worktree/placement is the enforcement.
 
-#### Worked example — one unit dispatch, dispatch gates firing
-
-> Justification surfaced before the call (Gate 3): "Dispatching the *drift-control* research
-> unit to a fresh depth-1 subagent — write-disjoint from the other two, tier same as parent;
-> I'll synthesize its `produced.summary` at Q4." Gates 1–2 pass (parent not Haiku; depth 1 ≤ 2).
->
-> **Dispatch prompt:**
-> ```
-> You are a depth-1 subagent. Maximum allowed depth is 2. You may spawn one more level only
-> if needed; beyond that, return work to your parent rather than spawning.
->
-> Research evidence-based drift-control techniques for multi-agent orchestration.
->
-> SCOPE (positive): you may write ONLY docs/findings/<topic>.md
->   (the drift-control subsection). Placement: shared tree (read-only research + one
->   write-disjoint file section).
-> BUDGET: maxTurns = 12. If you exhaust it without finishing, return produced.status = blocked
->   with a reason — never a confident fake.
-> FIRST ACTION: restate the goal, your file-scope, and your stop-condition before any work.
-> RETURN: a `produced:` block (status / scope_declared / files_changed / summary / self_check)
->   per the orchestrate unit return contract.
-> HARVEST: if you learn a decision, lesson, or landmine worth keeping, emit a `harvest:` block.
-> ```
+Worked example, a dispatch prompt with the gates firing: [unit-contract.md](unit-contract.md#worked-example--one-unit-dispatch-dispatch-gates-firing).
 
 ### Q3.5 — Keep on track
 
@@ -230,7 +214,7 @@ mechanism; no trusting a unit's self-assessed success — that is Q4's separate-
 
 ### Q4 — Converge
 
-After the units return, read [converge.md](converge.md) and follow it: verify each unit first (a unit's self-report is never the verdict), then combine. The autonomy contract's `stopping` posture decides whether Q4 pushes to completeness or freezes a coherent best-so-far; it never changes the verify step.
+After the units return, read [converge.md](converge.md) and follow it: verify each unit first (a unit's self-report is never the verdict), then combine, then run the Q0 goal's evidence on the combined result. The autonomy contract's `stopping` posture decides whether Q4 pushes to completeness or freezes a coherent best-so-far; it never changes the verify step.
 
 ## Unit return contract
 

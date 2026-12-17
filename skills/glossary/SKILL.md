@@ -1,6 +1,7 @@
 ---
 name: glossary
 description: "Extract the project's ubiquitous language — term → definition → code symbol(s) → collision note — into a project-tier .claude/rules/glossary.md primed by the rule-prime hook and cited by the naming audit. Use on /glossary or \"write down the domain vocabulary\". Mode A — never auto-fires, never auto-writes."
+disable-model-invocation: true
 ---
 
 # glossary

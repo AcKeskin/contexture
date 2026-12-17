@@ -7,6 +7,7 @@ import type { ChainView, WorkTab } from '../types'
 import { agentsCount, agentsTab } from './agents-tab'
 import { commandOf, stepMarks } from './chain'
 import { changesCount, changesTab } from './changes-tab'
+import { decisionsCount, decisionsTab } from './decisions-tab'
 import { filesTab } from './files-tab'
 import { nowStrip } from './now-band'
 import { planCount, planTab } from './plan-tab'
@@ -29,10 +30,14 @@ const TABS: ReadonlyArray<{ id: WorkTab; label: string }> = [
   { id: 'plan', label: 'Plan' },
   { id: 'agents', label: 'Agents' },
   { id: 'rules', label: 'Rules' },
+  { id: 'decisions', label: 'Decisions' },
 ]
 
 // /work-panel is answered in register.tsx, which owns the refresh it runs first.
-export function registerWorkPane(on: On): void {
+// Without the Decisions option its tab is left out.
+export function registerWorkPane(on: On, hasDecisions: boolean): void {
+  const tabs = hasDecisions ? TABS : TABS.filter(t => t.id !== 'decisions')
+
   on('ui.close', async ($, e, next) => {
     const closed = await next(e)
     if (e.id === PANE && e.origin.kind === 'person') await $.store.set(CLOSED_KEY, true)
@@ -45,7 +50,8 @@ export function registerWorkPane(on: On): void {
     // A minimized pane on the desktop: one line that reads at a glance.
     if (e.props.placement === 'widget') return <Text>{glance(view)}</Text>
 
-    const at = await read($, tab)
+    const picked = await read($, tab)
+    const at = tabs.some(t => t.id === picked) ? picked : 'plan'
     const body =
       at === 'files'
         ? await filesTab($, e)
@@ -57,7 +63,9 @@ export function registerWorkPane(on: On): void {
               ? await agentsTab($, e)
               : at === 'rules'
                 ? await rulesTab($, e)
-                : await planTab($, e)
+                : at === 'decisions'
+                  ? await decisionsTab($, e)
+                  : await planTab($, e)
 
     const bar = await runBar($, e)
     const strip = await nowStrip($, e)
@@ -67,6 +75,7 @@ export function registerWorkPane(on: On): void {
       problems: String((await problemsCount($)) || ''),
       plan: await planCount($),
       agents: String((await agentsCount($)) || ''),
+      decisions: String((await decisionsCount($)) || ''),
     }
 
     // The whole pane: tabs and run bar on top, the tab's body takes the free
@@ -80,7 +89,7 @@ export function registerWorkPane(on: On): void {
       >
         {strip === null ? null : <Box marginBottom={1}>{strip}</Box>}
         <Box gap={1} flexWrap="wrap">
-          {TABS.map(t => (
+          {tabs.map(t => (
             <Button
               key={`tab-${t.id}`}
               label={count[t.id] ? `${t.label} ${count[t.id]}` : t.label}

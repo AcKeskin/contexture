@@ -1,5 +1,6 @@
 ---
 description: Ideation organ upstream of /envision — talk a half-formed idea into shape, or crystallize a blurry one into a name, one-line description, edges (in/out), and end-goal. Converges (doesn't just chat); writes a light .claude/ideas/<slug>.md note that /envision picks up.
+disable-model-invocation: true
 ---
 
 Run the `brainstorm` skill.

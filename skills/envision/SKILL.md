@@ -1,6 +1,7 @@
 ---
 name: envision
 description: Interview-driven top-level project vision — intent, UX shape, module partition, boundaries, non-goals — into a versioned .claude/visions/{slug}/. Breadth-over-depth, mandatory module-map; the once-per-project doc upstream of /spec. Use on /envision or "sketch / partition / shape a new project". Not for one piece of an existing system (use /spec). Never auto-fires.
+disable-model-invocation: true
 ---
 
 # envision
@@ -54,7 +55,7 @@ Do **not** run when:
 
 ### 2. Run the interview
 
-Use `AskUserQuestion` when available; plain text otherwise. Cap ~6–10 questions, not counting the use-case walk (step 3). Cover, in order:
+Use `AskUserQuestion` when available; plain text otherwise. Word each question so "yes" takes your recommended answer ("Keep the cache in SQLite?", not "Should we avoid Postgres for the cache?"); with options, the recommended one goes first, marked (Recommended). Agreeing never means answering "no". Cap ~6–10 questions, not counting the use-case walk (step 3). Cover, in order:
 
 1. **Intent.** What is this? Who is it for? One-sentence success criterion. Smallest shipped version that counts.
 2. **UX shape.** Surfaces (CLI / web / mobile / desktop / immersive / library / headless). Main user flow walked through in prose. Secondary flows if relevant.

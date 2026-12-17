@@ -1,5 +1,6 @@
 ---
 description: Author a quality test suite for existing code to a standard — detect framework + conventions, propose a confirmable test plan, author via the scope's language-pro agent, characterization-with-flags stance, surface-not-auto-fix on failures
+disable-model-invocation: true
 ---
 
 Run the `write-tests` skill for the current context.

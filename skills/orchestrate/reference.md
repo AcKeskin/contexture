@@ -34,5 +34,7 @@ The **one load-bearing takeaway is already inline in Q4 Stage-1**: the boundary 
 - **`using-git-worktrees`:** the isolation primitive Q2 places work into; N-worktree registry deferred.
 - **Plan/execute + done-criteria:** Q1's decomposition is a lightweight
   plan over concurrent units; Q4's aggregate verification is their collective done-criteria.
+- **Goal check (Q0):** the goal quality bar (outcome, evidence, threshold, scope; no activity
+  goals) is adapted from openai/skills `define-goal` (Apache-2.0).
 - **Harness vocabulary:** Scope subsystem — this pins each unit's boundary and
   the aggregate's done-criteria.

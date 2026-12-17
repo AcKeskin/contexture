@@ -1,6 +1,7 @@
 ---
 name: pr-triage
 description: "Triage a PR's unresolved review comments with you, deciding per comment whether to act on it, defer it, or record your reasoning for the reply YOU will write. Never drafts or posts replies; read-only GitHub access. Manual trigger only: /pr-triage [PR]. Skip on a single directed comment (\"just fix #3\")."
+disable-model-invocation: true
 ---
 
 # pr-triage

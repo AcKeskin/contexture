@@ -1,6 +1,7 @@
 ---
 name: write-tests
 description: "Author a quality test suite for EXISTING code — convention-matching, test plan confirmed before any writing, pins current behavior but flags suspicious-as-bug. Use on /write-tests or \"write / add tests for existing code\". Mode A — never auto-fires."
+disable-model-invocation: true
 ---
 
 # write-tests
@@ -44,7 +45,11 @@ Determine **how this project tests**, in this precedence:
 
 ### 3. Analyze the target → propose a confirmable test plan
 
-Analyze the target for its **testable surface**: behaviors, inputs, output/effects, boundaries (empty / one / max / off-by-one edges), error paths, and branches. For each parameter, pick the input traps from [input-traps.md](input-traps.md) that can change the result (emoji, `-0`, `NaN`, a very long string, …), and plan one failing case for every error path. Then propose a **test plan** — the cases, each with a one-line rationale — for accept/edit/reject **before any test is written** (the propose-confirm-commit gate):
+Analyze the target for its **testable surface**: behaviors, inputs, output/effects, boundaries (empty / one / max / off-by-one edges), error paths, and branches. For each parameter, pick the input traps from [input-traps.md](input-traps.md) that can change the result (emoji, `-0`, `NaN`, a very long string, …), and plan one failing case for every error path.
+
+When 3 or more parameters each have 2 or more values that change the result (role × flag × locale, options of a config), don't list every combination or hand-pick a few. Write the parameters, their values and any combination that can't happen to a temp JSON file and run `node ${CLAUDE_SKILL_DIR}/pairwise.mjs <file>` (`{"params": {"role": ["admin", "guest"], ...}, "exclude": [{"role": "guest", "mfa": true}]}`). Its rows cover every pair of values (11 rows instead of 81 for four 3-value parameters). Add them to the plan as one case group with the line it prints. Skip it for 2 parameters, where every combination is already small.
+
+Then propose a **test plan** — the cases, each with a one-line rationale — for accept/edit/reject **before any test is written** (the propose-confirm-commit gate):
 
 ```
 ## Test plan for <target> (framework: <fw>, conventions: <source>)
@@ -56,6 +61,7 @@ Proposed cases:
   4. <error path: invalid arg> — <rationale: the throw at L…>
   5. <trap: name = "👍🏽"> — <rationale: length counts code units at L…>
   6. <branch: the X==null path> — <rationale: uncovered branch>
+  7-17. <pairwise: role × mfa × remember × locale, 11 rows> — <rationale: every pair of values, 81 combinations>
 
 Deliberately NOT covering:
   - <thing> — <why: trivial getter / framework-guaranteed / out of scope>

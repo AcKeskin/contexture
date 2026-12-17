@@ -1,5 +1,6 @@
 ---
 description: Generate a vendor-neutral AGENTS.md by projecting this Claude-Code instruction corpus — CLAUDE.md tree, architectural rules, warning/feedback landmines, canonical commands — into a flat file other coding agents (Codex, Cursor, Aider, …) can read, then interviewing only for the gaps the corpus can't know.
+disable-model-invocation: true
 ---
 
 Run the `new-agents-md` skill.

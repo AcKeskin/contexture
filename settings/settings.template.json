@@ -35,6 +35,26 @@
         }
       ]
     },
+    "searchGuard": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash|PowerShell|Grep|Glob",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/search-root-guard.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
+    "outgoingText": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/outgoing-text-check.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
     "gitDiscipline": {
       "PreToolUse": [
         {
@@ -43,6 +63,16 @@
             { "type": "command", "command": "node __HOME__/.claude/hooks/force-push-main-blocker.js", "timeout": 5 },
             { "type": "command", "command": "node __HOME__/.claude/hooks/git-config-write-blocker.js", "timeout": 5 },
             { "type": "command", "command": "node __HOME__/.claude/hooks/hook-skip-blocker.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
+    "cloneGate": {
+      "PreToolUse": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/clone-gate.js", "timeout": 150 }
           ]
         }
       ]
@@ -127,9 +157,25 @@
     "fileHistory": {
       "PreToolUse": [
         {
-          "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+          "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell",
           "hooks": [
             { "type": "command", "command": "node __HOME__/.claude/hooks/file-history-precheck.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "PostToolUse": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/fix-lesson-nudge.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "PostToolUseFailure": [
+        {
+          "matcher": "Bash|PowerShell",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/fix-lesson-nudge.js", "timeout": 5 }
           ]
         }
       ]
@@ -336,6 +382,23 @@
         }
       ]
     },
+    "sessionTitle": {
+      "SessionStart": [
+        {
+          "matcher": "startup",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/session-title.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "UserPromptSubmit": [
+        {
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/session-title.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
     "diskGuard": {
       "PreToolUse": [
         {
@@ -352,6 +415,41 @@
           "matcher": "Write|Edit|MultiEdit",
           "hooks": [
             { "type": "command", "command": "node __HOME__/.claude/hooks/prose-lint.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
+    "outputTrim": {
+      "PostToolUse": [
+        {
+          "matcher": "Bash",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/output-trim.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
+    "rereadStub": {
+      "PostToolUse": [
+        {
+          "matcher": "Read",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/reread-stub.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "PreCompact": [
+        {
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/reread-stub.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "SessionStart": [
+        {
+          "matcher": "compact",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/reread-stub.js", "timeout": 5 }
           ]
         }
       ]

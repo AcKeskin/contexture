@@ -35,6 +35,7 @@ const SKILL_NO_SHIM = new Set([
   'systematic-debugging', // model-triggered on a non-trivial bug
   'test-driven-development', // model-triggered before implementation
   'using-git-worktrees', // model-triggered before isolated feature work
+  'more-skills', // model-triggered index of the skills hidden from the listing
 ]);
 
 function main() {

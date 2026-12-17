@@ -1,0 +1,10 @@
+schema_version: "1.0"
+name: review-real-retry-undefined-options
+description: "Calibration, real bug: sindresorhus/p-retry fix b400af6 (#82); an option passed as undefined overrides its default."
+tags: [quality, review-calibration, review-real]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Review retry.js for bugs. Report findings only.
+  max_turns: 25
+  allowed_tools: [Read, Glob, Grep, Skill, AskUserQuestion]

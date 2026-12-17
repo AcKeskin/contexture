@@ -1,5 +1,6 @@
 ---
 description: Interview the user on a project's top-level vision — intent, UX shape, module partition, boundaries, and relations — and write a versioned vision under .claude/visions/<slug>/. Visions are the load-bearing artefact upstream of /spec; each module the vision names becomes a candidate slug for its own /spec run. One vision per project; versions track evolution.
+disable-model-invocation: true
 ---
 
 Run the `envision` skill for the current context.

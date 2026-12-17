@@ -1,6 +1,7 @@
 ---
 name: extract-conventions
 description: "Observe a scope's dominant code conventions and write a project-tier conventions.md rule overriding universal defaults; conflicts with shipped rules are surfaced, never silently overridden. Use on /extract-conventions or \"codify the house style\". Mode A — never auto-fires."
+disable-model-invocation: true
 ---
 
 # extract-conventions

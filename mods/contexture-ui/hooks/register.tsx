@@ -6,6 +6,7 @@ import { cacheText, coldWarning, contextOf, isCold, NO_CLOCK, ttlFrom, ttlSettin
 import { expiryOf, isPingDue, isPingHeld, KEEP_ALIVE, NO_WARM, stopNote } from './warm'
 import { agentStep, clearAgents, loadAgents, tickAgents } from './agents-tab'
 import { clearChanges, registerChanges } from './changes-tab'
+import { clearDecisions, readDecisions, registerDecisions, registerDecisionTool } from './decisions-tab'
 import { clearCodemapMarks, loadCodemap, registerCodemap, startCodemap } from './files-tab'
 import { matchProgress, planSteps, resolveSlug, statusText } from './chain'
 import { loadFiles, loadScopes } from './load'
@@ -125,17 +126,21 @@ async function tick($: EngineInterface): Promise<void> {
 
 export const register: Register = (on, options) => {
   isKeepWarm = options.keepWarm === true
+  const hasDecisions = options.decisions !== false
+  const isReader = hasDecisions && options.decisionsReader === true
   registerCodemap(on)
   registerChanges(on)
-  registerWorkPane(on)
+  registerWorkPane(on, hasDecisions)
   registerNowBand(on, options.nowLine !== false)
   registerSkillSets(on)
+  if (hasDecisions) registerDecisions(on, isReader)
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     await $.command.register({ name: 'work-panel', description: 'Show the Work panel: files, changes, problems, plan and agents' })
     await $.command.register({ name: 'chain', description: 'Show where each slug stands in the scope chain' })
     await registerSkillCommands($)
+    if (hasDecisions) await registerDecisionTool($)
     const view = await refresh($)
     await startCodemap($)
     await loadRules($).catch(err => $.ui.log(`contexture-ui: Rules tab: ${String(err)}`))
@@ -178,6 +183,7 @@ export const register: Register = (on, options) => {
       await clearChanges($)
       await clearProblems($)
       await clearAgents($)
+      await clearDecisions($)
       await refresh($)
       return r
     }
@@ -238,6 +244,10 @@ export const register: Register = (on, options) => {
     const recent = seen.filter(r => r.role === 'assistant').map(r => r.text)
     await refresh($, recent.join('\n'))
     await loadProblems($, seen)
+    // Not awaited: the reader's model call should not hold the turn's end.
+    if (isReader) {
+      readDecisions($, seen).catch(err => $.ui.log(`contexture-ui: Decisions reader: ${String(err)}`))
+    }
     await loadCodemap($)
     for (const ms of CODEMAP_RECHECK_MS) {
       $.clock.after(ms, () => {

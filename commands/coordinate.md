@@ -1,5 +1,6 @@
 ---
 description: Keep multiple live Claude sessions aligned via a shared, gitignored session board (.claude/sessions-active.md) — register what this session owns, see what others own, leave hand-off notes, detect file/slug collisions. A session can claim coordinator to assign work to others. No daemon/polling.
+disable-model-invocation: true
 ---
 
 Run the `coordinate` skill.

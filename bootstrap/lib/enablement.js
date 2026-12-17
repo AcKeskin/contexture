@@ -12,7 +12,8 @@
 //                           rulePrime, fileHistory, compactSnapshot,
 //                           editChecks, codemapNudge, codemapRefresh,
 //                           subagentRules, loopGuard, commandFacts,
-//                           proseLint, killGuard, skillTrace, testsFresh, diskGuard,
+//                           proseLint, killGuard, searchGuard, outgoingText, outputTrim, rereadStub, skillTrace, testsFresh, diskGuard,
+//                           sessionTitle, cloneGate,
 //                           inbox : bool }  (each independently toggleable)
 //
 // First-run discipline: if hook-config.json has no `enabled` block, write
@@ -51,6 +52,10 @@ const DEFAULT_ENABLED = {
     inbox: true,
     proseLint: true,
     killGuard: true,
+    searchGuard: true,
+    outgoingText: true,
+    outputTrim: true,
+    rereadStub: true,
     // Runs commands from the project's .claude/edit-checks.json; off until trusted.
     editChecks: false,
     // Autonomy opt-ins — off by default per the governing
@@ -63,6 +68,10 @@ const DEFAULT_ENABLED = {
     testsFresh: false,
     // Blocks most commands while the disk is nearly full; opt in.
     diskGuard: false,
+    // Sets the session's title from its slug and branch; opt in.
+    sessionTitle: false,
+    // Reads agent config a clone, pull, merge or checkout brings in; network and git work per call; opt in.
+    cloneGate: false,
   },
 };
 

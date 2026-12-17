@@ -12,8 +12,10 @@ name: {{short name}}
 description: {{one-line — specific enough for discovery to judge relevance}}
 type: {{user | feedback | project | reference | session-recap}}
 kind: {{optional — architectural-rule | decision | lesson | preference | warning. Default "lesson".}}
+as_of: {{optional — `git rev-parse --short HEAD` of the repo, set when the body names files in it}}
 scope: {{domain/module tags — e.g. [auth, billing] or [global]. "global" = always potentially relevant.}}
 relevance: {{when this matters — "always" | "when-touching-X" | "during-planning" | "during-review" | "during-debug". Multiple allowed, comma-separated.}}
+commands: {{optional, lessons and warnings — globs of the commands this is about, e.g. ["npm test*", "dotnet ef *"]}}
 relations:                            # optional — omit when no cross-memory references
   - type: {{supersedes | contradicts | supports | related_to}}
     target: {{relative path from memory root, e.g. lessons/old_thing.md}}
@@ -24,6 +26,8 @@ relations:                            # optional — omit when no cross-memory r
 - `scope` and `relevance` are **mandatory** for every new memory. No exceptions. Unclear scope defaults to `[global]` and gets refined later when discovery surfaces it as too broad.
 - `kind` is optional. Omit for ordinary lessons (the default). Populate for architectural-rule / decision / preference / warning.
 - `relations` is optional. Omit when there are no cross-memory references. See "Typed relations" section below.
+- `commands` is optional, for a lesson or warning about running a command (a flag it needs, an order of steps, an environment quirk). The `fileHistory` hook shows the memory before the first matching command of a session. `*` matches anything; keep globs narrow (`npm test*`, not `npm*`).
+- `as_of` is optional. Set it when the body names repo files (`src/pay.js`), so /memory-audit can list the memory once those files change. When you re-check such a memory and it still holds, move `as_of` to the current HEAD.
 - Compression discipline from earlier still applies: rule + why + scope, drop ceremony.
 
 ## Kinds — when to pick which

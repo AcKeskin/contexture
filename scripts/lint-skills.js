@@ -18,6 +18,12 @@ const SKILLS = path.join(__dirname, '..', 'skills');
 // Tripwire, not a gate: descriptions load every session, and the median is
 // about 300 characters. Past 400, ask whether the extra words help matching.
 const DESCRIPTION_TRIPWIRE = 400;
+// The hub's description names every skill it lists, so it runs longer.
+const HUB = 'more-skills';
+const HUB_TRIPWIRE = 800;
+// Skills reached through the hub: hidden from the listing but not user-only, so
+// "never auto-fires" in their description still tells Claude when to run them.
+const HUB_SKILLS = new Set(JSON.parse(fs.readFileSync(path.join(SKILLS, HUB, 'hub.json'), 'utf8')).skills);
 // Quoted phrases in a description beyond this read as a keyword pile.
 const QUOTED_PHRASES_TRIPWIRE = 2;
 // After compaction Claude Code re-attaches the first 5,000 tokens of each
@@ -57,12 +63,13 @@ function lintSkill(name) {
   const findings = [];
 
   if (!desc) findings.push('no description');
-  if (desc.length > DESCRIPTION_TRIPWIRE) findings.push(`description is ${desc.length} chars (tripwire ${DESCRIPTION_TRIPWIRE})`);
+  const tripwire = name === HUB ? HUB_TRIPWIRE : DESCRIPTION_TRIPWIRE;
+  if (desc.length > tripwire) findings.push(`description is ${desc.length} chars (tripwire ${tripwire})`);
   const quoted = desc.match(/"[^"]+"/g) || [];
   // claude.ai rejects a description with XML-like tags and strips < and >.
   if (/[<>]/.test(desc)) findings.push('description has < or >; claude.ai rejects it as XML tags. Write {slug}, not <slug>');
   if (quoted.length > QUOTED_PHRASES_TRIPWIRE) findings.push(`description quotes ${quoted.length} trigger phrases; state the trigger as a clause`);
-  if (/^["']?true["']?\s*(#.*)?$/i.test(fm['disable-model-invocation'] || '') && /never auto-fire/i.test(desc)) {
+  if (!HUB_SKILLS.has(name) && /^["']?true["']?\s*(#.*)?$/i.test(fm['disable-model-invocation'] || '') && /never auto-fire/i.test(desc)) {
     findings.push('user-only skill repeats "never auto-fires" in its description; the field is the contract');
   }
   const body = text.slice(text.indexOf('\n---', 4) + 4);

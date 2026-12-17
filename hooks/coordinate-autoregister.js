@@ -30,7 +30,7 @@ async function main() {
 
   const message =
     'Coordinate auto mode is on. Register this session on the shared board ' +
-    '(.claude/sessions-active.md) and run a start-of-session check — surface what other ' +
+    '(.claude/sessions-active.md) with the coordinate skill (listed in more-skills) and run a start-of-session check — surface what other ' +
     'sessions own and any hand-offs/collisions addressed to this one. The board is ' +
     'gitignored/ephemeral; under ask=forks-only the register/check run without a per-action ' +
     'confirm. A collision, if any, is surfaced for your decision — never auto-resolved.';

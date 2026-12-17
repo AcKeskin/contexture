@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { findHits, mentions, parseLog } from './docs-drift.mjs';
+import { findHits, memoryDir, memoryLines, mentions, parseLog } from './docs-drift.mjs';
 
 const SCRIPT = fileURLToPath(new URL('./docs-drift.mjs', import.meta.url));
 
@@ -101,4 +101,69 @@ test('parseLog: a removed "-- " line inside a hunk is not a file header', () => 
     '-run --last-flag',
   ].join('\n'));
   assert.deepEqual([...removed.keys()], ['--after-comment', '--last-flag']);
+});
+
+test('parseLog: env var names read by code', () => {
+  const { removed, env } = parseLog([
+    '@@abc1234',
+    'diff --git a/a.js b/a.js',
+    '--- a/a.js',
+    '+++ b/a.js',
+    '@@ -1,8 +0,0 @@',
+    '-const a = process.env.API_TOKEN;',
+    "-const b = process.env['OLD_HOST'];",
+    "-x = os.environ.get('PY_FLAG')",
+    '-y = os.getenv("PY_OTHER")',
+    '-let z = env::var("RUST_KEY");',
+    '-var w = Environment.GetEnvironmentVariable("CS_KEY");',
+    '-$v = $env:PS_KEY',
+    '-const lower = process.env.path;',
+  ].join('\n'));
+  assert.deepEqual([...env], ['API_TOKEN', 'OLD_HOST', 'PY_FLAG', 'PY_OTHER', 'RUST_KEY', 'CS_KEY', 'PS_KEY']);
+  assert.ok(removed.has('API_TOKEN'));
+  const hits = findHits([{ file: 'README.md', line: 1, text: 'Set API_TOKEN first.' }], new Map([['API_TOKEN', 'abc']]), [], new Set(), env);
+  assert.equal(hits[0].kind, 'env');
+});
+
+test('memoryDir + memoryLines: finds the project memory folder and its lines', () => {
+  const home = mkdtempSync(join(tmpdir(), 'docs-drift-home-'));
+  try {
+    const mem = join(home, '.claude', 'projects', '-Work-My-Repo', 'memory');
+    mkdirSync(join(mem, 'lessons'), { recursive: true });
+    writeFileSync(join(mem, 'lessons', 'x.md'), 'a\r\nset OLD_HOST before run\n');
+    writeFileSync(join(mem, 'y.txt'), 'OLD_HOST\n');
+    assert.equal(memoryDir('/work/my-repo', home), mem);
+    assert.equal(memoryDir('/elsewhere', home), null);
+    assert.deepEqual(memoryLines(mem, ['OLD_HOST']), [{ file: 'memory/lessons/x.md', line: 2, text: 'set OLD_HOST before run' }]);
+    assert.deepEqual(memoryLines(null, ['OLD_HOST']), []);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('CLI: removed env var still in docs and memory; one kept in .env.example is not gone', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'docs-drift-'));
+  const home = mkdtempSync(join(tmpdir(), 'docs-drift-home-'));
+  const git = (...a) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=/dev/null', ...a], { cwd: dir, stdio: 'pipe' }).toString();
+  try {
+    git('init', '-q');
+    writeFileSync(join(dir, 'app.js'), 'const a = process.env.OLD_HOST;\nconst b = process.env.KEPT_KEY;\n');
+    writeFileSync(join(dir, '.env.example'), 'KEPT_KEY=\n');
+    writeFileSync(join(dir, 'README.md'), 'Set OLD_HOST and KEPT_KEY.\n');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'one');
+    writeFileSync(join(dir, 'app.js'), 'const a = 1;\n');
+    git('commit', '-q', '-am', 'two');
+    const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: dir }).toString().trim();
+    const mem = join(home, '.claude', 'projects', root.replace(/[^A-Za-z0-9]/g, '-'), 'memory');
+    mkdirSync(mem, { recursive: true });
+    writeFileSync(join(mem, 'deploy.md'), '---\nname: deploy\n---\nExport OLD_HOST first.\n');
+    const out = execFileSync(process.execPath, [SCRIPT, '--since', '1.year'], { cwd: dir, env: { ...process.env, HOME: home, USERPROFILE: home } }).toString();
+    assert.match(out, /README\.md\n  1: OLD_HOST \(env\)/);
+    assert.match(out, /memory\/deploy\.md\n  4: OLD_HOST \(env\)/);
+    assert.doesNotMatch(out, /KEPT_KEY \(env\)/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(home, { recursive: true, force: true });
+  }
 });

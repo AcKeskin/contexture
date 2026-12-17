@@ -1,6 +1,7 @@
 ---
 name: brainstorm
 description: "Ideation organ upstream of /envision: talk a half-formed idea into a name, one-line description, edges (in/out) and end-goal, and write a light .claude/ideas/{slug}.md note that /envision picks up. Converges rather than chats. Use on /brainstorm [slug], \"help me shape this idea\", or when the user has a vague idea to shape. Mode A — propose-confirm, never auto-fires."
+disable-model-invocation: true
 ---
 
 # brainstorm
@@ -48,7 +49,7 @@ If the idea points at something (a project, files, notes, an earlier conversatio
 
 Talk the idea through. Every few turns, pull toward the five things a shaped idea needs (below). **Do not drift into spec-level detail** (functions, files, schemas): that's `/spec`'s job. When the user starts there, redirect: *"that's implementation — let's pin what this *is* first."*
 
-**After that**, one question per message. Ask only when the answer would change the name, the edges or the end goal and nothing already answers it; otherwise state your call as a proposal the user can correct. Once you know the why, when a choice has options you can name, sketch each with its trade-off and say which you'd pick.
+**After that**, one question per message. Ask only when the answer would change the name, the edges or the end goal and nothing already answers it; otherwise state your call as a proposal the user can correct. Once you know the why, when a choice has options you can name, sketch each with its trade-off and say which you'd pick, worded so "yes" takes your pick; agreeing never means answering "no".
 
 The five things to converge on:
 1. **Name** — what to call it.

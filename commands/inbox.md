@@ -1,5 +1,6 @@
 ---
 description: Queue a request for a later session, list open ones, or close one with what happened.
+disable-model-invocation: true
 ---
 
 Run the `inbox` skill for the current project.

@@ -1,5 +1,6 @@
 ---
 description: Project an LLM-optimized planning artefact (plan / blueprint / spec / vision) into a human-readable approval view — the goal + the concrete decisions in plain prose, with an alignment check, so you can approve it and confirm the discussions were pointing at the right thing.
+disable-model-invocation: true
 ---
 
 Run the `human-view` skill.

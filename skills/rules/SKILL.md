@@ -2,6 +2,7 @@
 name: rules
 description: "Manage the architectural-rule overlay: list, disable, enable, edit, sync or locate rules across the shipped, company, user and project tiers, and lint CLAUDE.md for stale paths. Use on /rules, or when the user asks to override, disable or add a rule, see which rules are active or why one applies, or point at a company rules repo. Mode A only — never auto-fire."
 allowed-tools: Read, Write, Edit, Glob, Grep, Bash
+disable-model-invocation: true
 ---
 
 # rules
@@ -48,11 +49,17 @@ Remove the key from whichever manifest `disabled:` set holds it (project checked
 ### `/rules sync`
 Clone or pull the company repo per the user manifest's `company.repo` + `ref`, into `~/.claude/architectural-rules-company/`. Idempotent. If no `company.repo` is configured, no-op with a clear message — not an error. Pin `ref` to a tag for reproducibility.
 
-### `/rules lint-md [path] [--walk]`
+### `/rules lint-md [path] [--walk] [--sort]`
 Check the project's agent guidance (`CLAUDE.md`, `AGENTS.md`, `CLAUDE.local.md`, `.claude/CLAUDE.md`) with `node <skill-dir>/claude-md-lint.mjs [path] [--json]`. Read-only.
 1. `STALE`: a backticked path that no longer exists. `LINK`: a relative link to a missing file. Offer the fix (new path, or drop the line) per item; edit only on confirm.
 2. `CHECKABLE`: a rule that names a command, so a hook could enforce it instead of prose. Say if a contexture hook already does (for example `git-config-write-blocker` for `git config`); else offer it as a rule for `.claude/edit-checks.json` or a hook. Never add one unasked.
 3. `--walk`: also dispatch one [`cold-reader`](../../agents/cold-reader.md) agent with lens `walk` on the root entry file (`AGENTS.md`, else `CLAUDE.md`), given only its path and the repo root. It checks that a fresh agent finds where to go for a task in the entry file plus two more reads, that the entry file points instead of teaching, and that no fact lives in two places. Show its task lines, then its findings; offer each fix, edit only on confirm. No Agent tool: say the walk did not run.
+4. `--sort`: list the rule lines with `node <skill-dir>/claude-md-lint.mjs [path] --rules` (a path may be one file, such as an always-tier rule under `architectural-rules/universal/`) and tag each one:
+   - **restates**: the model does this anyway, or another file, rule or hook already says or enforces it. Name what does.
+   - **enforceable**: a hook, check, linter or test could enforce it. Name the hook or check, as in step 2.
+   - **judgment**: needs a person's call each time. It stays.
+   - **operational**: a fact about this repo (command, path, gotcha). It stays until a real check enforces it.
+   Show a table (file:line, chars, tag, why) and the chars that deleting the restates lines would save. Offer to delete restates lines and to move enforceable ones; edit only on confirm. From lou1sxluv2302/trust-the-exit-code prose-audit (MIT).
 
 ## Notes
 

@@ -1,6 +1,7 @@
 ---
 name: update-changelog
 description: "Append one dated line per shipped unit to the canonical CHANGELOG.md via propose-confirm — never auto-writes. Use on /update-changelog, \"log this ship\", or when a caller organ offers it on shipped work or a significant planning-artifact change. One line per unit, not per commit. Mode A — never auto-fires."
+disable-model-invocation: true
 ---
 
 # update-changelog

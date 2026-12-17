@@ -1,6 +1,7 @@
 ---
 name: new-agents-md
 description: "Generate a vendor-neutral AGENTS.md by projecting the Claude-Code instruction corpus — CLAUDE.md tree, rules, landmines, canonical commands — into a flat file other coding agents read, interviewing only for gaps the corpus can't know. Use on /new-agents-md or \"make the repo readable by non-Claude agents\". Mode A — never auto-fire."
+disable-model-invocation: true
 ---
 
 # new-agents-md

@@ -1,5 +1,6 @@
 ---
 description: Report a slug's position in the scope chain (envision→spec→draft-plan→blueprint→execute→archive) as deterministic structured state — per-stage missing/present/stale/done + next-action + the stale-spec-pin check. Read-only.
+disable-model-invocation: true
 ---
 
 Run the `work-state` skill for the given slug. `/status <slug>` is an alias.

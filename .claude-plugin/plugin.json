@@ -1,6 +1,6 @@
 {
   "name": "contexture",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "displayName": "Contexture",
   "description": "Architectural rules primed before coding, a review pass after, safety hooks, and a spec-to-ship workflow.",
   "author": {
@@ -34,11 +34,29 @@
       "description": "Block pkill, killall, taskkill and Stop-Process on generic names like node or python, which stop other sessions and editors too. Allow names under killGuard.allow in ~/.claude/hook-config.json.",
       "default": true
     },
+    "search_guard": {
+      "type": "boolean",
+      "title": "Search guard",
+      "description": "Block recursive grep, rg, find and Grep/Glob from /, a drive root, your home folder or ~/.claude transcripts. Allow paths under searchGuard.allow in ~/.claude/hook-config.json.",
+      "default": true
+    },
+    "outgoing_text": {
+      "type": "boolean",
+      "title": "Outgoing text check",
+      "description": "Hold a commit message or a gh PR, issue, comment or release text once when it has a placeholder ([Your name], INSERT_URL_HERE) or a chatbot leftover (I hope this helps); the same command repeated goes through. skip and extra under outgoingText in ~/.claude/hook-config.json.",
+      "default": true
+    },
     "git_discipline": {
       "type": "boolean",
       "title": "Git discipline hooks",
       "description": "Block force-push to main, global git config edits, and hook-skip flags.",
       "default": true
+    },
+    "clone_gate": {
+      "type": "boolean",
+      "title": "Clone gate",
+      "description": "Before git clone, pull, merge, rebase or checkout, read the agent config it brings in (Claude hooks, statusLine, apiKeyHelper, MCP servers, skill hooks, VS Code folder-open tasks) and warn. block and allow (file hashes) under cloneGate in ~/.claude/hook-config.json. Off by default: it fetches before each such command.",
+      "default": false
     },
     "session_guard": {
       "type": "boolean",
@@ -79,7 +97,7 @@
     "file_history": {
       "type": "boolean",
       "title": "File history check",
-      "description": "Before the first edit of a file, show warning and lesson memories that name it.",
+      "description": "Before the first edit of a file, show warning and lesson memories that name it; before a command, those whose commands: globs match it. After a command fails, files change and it passes, suggest /capture once.",
       "default": true
     },
     "compact_snapshot": {
@@ -142,6 +160,12 @@
       "description": "When a turn ends with code edited after the last test run, ask Claude once to run the tests again or say why not.",
       "default": false
     },
+    "session_title": {
+      "type": "boolean",
+      "title": "Session title",
+      "description": "Name each session after its active slug (or project) and git branch, e.g. \"checkout-flow · feat/checkout\". Never renames a session someone else renamed. Pattern under sessionTitle.format in ~/.claude/hook-config.json.",
+      "default": false
+    },
     "disk_guard": {
       "type": "boolean",
       "title": "Low-disk guard",
@@ -152,6 +176,18 @@
       "type": "boolean",
       "title": "Prose check",
       "description": "After an edit to a README or docs/ page, point out dense AI-style words and long sentences.",
+      "default": true
+    },
+    "output_trim": {
+      "type": "boolean",
+      "title": "Output trim",
+      "description": "Shorten long Bash output before Claude reads it: keep the start, error and warning lines, and the end; the full output stays in a file Claude can read. Limits under outputTrim in ~/.claude/hook-config.json.",
+      "default": true
+    },
+    "reread_stub": {
+      "type": "boolean",
+      "title": "Re-read stub",
+      "description": "When Claude reads a file again and nothing changed, send a one-line note instead of the whole file; the next read gets the full text. Only reads from the last 5 minutes, forgotten at compaction. minChars and maxAgeMinutes under rereadStub in ~/.claude/hook-config.json.",
       "default": true
     }
   },

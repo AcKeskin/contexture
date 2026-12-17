@@ -1,6 +1,6 @@
 // Which folder each file's module is named after. By default a module is a top-level folder,
 // or a nested sub-project: a folder holding its own manifest (package.json, Cargo.toml, go.mod,
-// pyproject.toml, *.csproj, *.asmdef, ...). The deepest one wins, so mcps/unity/server/ is its
+// pyproject.toml, *.csproj, *.asmdef, CMakeLists.txt, ...). The deepest one wins, so mcps/unity/server/ is its
 // own module instead of part of mcps/. A folder with more than MAX_SIBLING_PROJECTS
 // sub-projects under it (extensions/*, playground/**) becomes one module that lists them, so a big monorepo doesn't get hundreds of modules. A `## Modules` section
 // in codemap.config.md replaces detection with folder patterns and/or a fixed depth.
@@ -13,13 +13,23 @@ const MANIFEST_NAMES = new Set([
   'build.gradle', 'build.gradle.kts', 'composer.json', 'Package.swift', 'Gemfile',
 ]);
 const MANIFEST_EXT = /\.(csproj|fsproj|vbproj|asmdef|gemspec)$/;
+const CMAKE = 'CMakeLists.txt';
 const MAX_SIBLING_PROJECTS = 12;
 // Manifests under these folders are test data or samples, not sub-projects.
 const NOT_A_PROJECT = /(^|\/)(tests?|__tests__|specs?|fixtures?|__fixtures__|testdata|test-data|examples?|samples?|e2e|snapshots?|__snapshots__)\//i;
 
 export function isManifest(rel) {
   const base = rel.slice(rel.lastIndexOf('/') + 1);
-  return MANIFEST_NAMES.has(base) || MANIFEST_EXT.test(base);
+  return MANIFEST_NAMES.has(base) || MANIFEST_EXT.test(base) || base === CMAKE;
+}
+
+// CMake puts a CMakeLists.txt in every add_subdirectory folder (src/, include/, tests/), so
+// only the outermost one below the root marks a module: modules/runtime/, not modules/runtime/src/.
+function isInnerCmake(rel, cmakeDirs) {
+  for (let d = path.posix.dirname(path.posix.dirname(rel)); d !== '.'; d = path.posix.dirname(d)) {
+    if (cmakeDirs.has(d)) return true;
+  }
+  return false;
 }
 
 // `packages/*` → a regex for the folder path `packages/foo` (no trailing slash). `*` is one
@@ -66,8 +76,9 @@ export function detectModuleRoots(files, modules = { depth: 0, patterns: [] }) {
       let d = path.posix.dirname(f.rel);
       while (d !== '.') { count.set(d, (count.get(d) || 0) + 1); d = path.posix.dirname(d); }
     }
+    const cmakeDirs = new Set(files.filter((f) => f.rel.endsWith('/' + CMAKE)).map((f) => path.posix.dirname(f.rel)));
     for (const f of files) {
-      if (!isManifest(f.rel) || NOT_A_PROJECT.test(f.rel)) continue;
+      if (!isManifest(f.rel) || NOT_A_PROJECT.test(f.rel) || (f.rel.endsWith(CMAKE) && isInnerCmake(f.rel, cmakeDirs))) continue;
       const d = path.posix.dirname(f.rel);
       if (d === '.' || (count.get(d) || 0) < 2) continue;
       if (!roots.get(d + '/')) roots.set(d + '/', f.rel); // first manifest seen names it

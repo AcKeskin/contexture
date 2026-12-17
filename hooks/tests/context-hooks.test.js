@@ -62,6 +62,37 @@ function memoryDir(home, project) {
   t.assert('file-history: exits 0', r.exit === 0);
 }
 
+// file-history-precheck: lessons with commands: globs
+{
+  const { home, project } = setup();
+  const mem = memoryDir(home, project);
+  fs.mkdirSync(path.join(mem, 'lessons'), { recursive: true });
+  fs.writeFileSync(
+    path.join(mem, 'lessons', 'jest-band.md'),
+    '---\nname: jest-run-in-band\ndescription: Jest needs --runInBand here or the DB tests collide\nkind: lesson\ncommands: ["npm test*", "npx jest*"]\n---\nUse --runInBand.\n'
+  );
+  fs.writeFileSync(
+    path.join(mem, 'warnings', 'ef.md'),
+    '---\nname: ef-needs-startup\nkind: warning\ncommands:\n  - dotnet ef *\n---\nPass --startup-project.\n'
+  );
+  fs.writeFileSync(path.join(mem, 'old.md'), '---\nname: old\nkind: lesson\nsuperseded_by: x\ncommands: ["npm test*"]\n---\nold\n');
+  const bash = (command, session = 'b1') => ({ session_id: session, hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } });
+
+  let r = run('file-history-precheck', bash('npm install && npm test -- --watch=false'), home, project);
+  let ctx = h.additionalContext(r.stdout, 'PreToolUse') || '';
+  t.assert('commands: inline glob matches a chained part', ctx.includes('jest-run-in-band'), r.stdout);
+  t.assert('commands: superseded lesson is not shown', !ctx.includes('old'), r.stdout);
+  r = run('file-history-precheck', bash('npm test'), home, project);
+  t.assert('commands: same lesson once per session', r.stdout.trim() === '', r.stdout);
+  r = run('file-history-precheck', bash('dotnet ef database update', 'b2'), home, project);
+  ctx = h.additionalContext(r.stdout, 'PreToolUse') || '';
+  t.assert('commands: YAML list glob matches', ctx.includes('ef-needs-startup') && !ctx.includes('jest'), r.stdout);
+  r = run('file-history-precheck', bash('npm run build', 'b3'), home, project);
+  t.assert('commands: no match is silent', r.exit === 0 && r.stdout.trim() === '', r.stdout);
+  r = run('file-history-precheck', { session_id: 'b4', hook_event_name: 'PreToolUse', tool_name: 'PowerShell', tool_input: { command: 'npx jest src' } }, home, project);
+  t.assert('commands: PowerShell commands count', (h.additionalContext(r.stdout, 'PreToolUse') || '').includes('jest-run-in-band'), r.stdout);
+}
+
 // compact-snapshot
 {
   const { home, project } = setup();

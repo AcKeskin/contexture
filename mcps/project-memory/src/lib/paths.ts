@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-const PROJECTS_ROOT = join(homedir(), ".claude", "projects");
+export const PROJECTS_ROOT = join(homedir(), ".claude", "projects");
 
 export interface ProjectMemoryRoot {
   /** The on-disk slug directory name under ~/.claude/projects/. */

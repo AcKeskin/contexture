@@ -22,6 +22,22 @@ test('a folder with its own manifest is a module; the deepest wins', () => {
   assert.equal(roots.find((r) => r.dir === 'mcps/unity/server/').manifest, 'mcps/unity/server/package.json');
 });
 
+test('the outermost CMakeLists.txt below the root marks a C++ module', () => {
+  const roots = detectModuleRoots(files([
+    'CMakeLists.txt',
+    'modules/runtime/CMakeLists.txt', 'modules/runtime/src/CMakeLists.txt', 'modules/runtime/src/Service.cpp',
+    'modules/runtime/include/flow/runtime/Service.hpp',
+    'modules/contract/CMakeLists.txt', 'modules/contract/include/flow/contract/Pose.hpp',
+    'tests/integration/CMakeLists.txt', 'tests/integration/Chain.cpp',
+  ]));
+  const moduleOf = makeModuleOf(roots);
+  assert.equal(moduleOf('modules/runtime/src/Service.cpp'), 'modules/runtime/');
+  assert.equal(moduleOf('modules/runtime/include/flow/runtime/Service.hpp'), 'modules/runtime/');
+  assert.equal(moduleOf('modules/contract/include/flow/contract/Pose.hpp'), 'modules/contract/');
+  assert.equal(moduleOf('tests/integration/Chain.cpp'), 'tests/');
+  assert.equal(roots.find((r) => r.dir === 'modules/runtime/').manifest, 'modules/runtime/CMakeLists.txt');
+});
+
 test('manifests in test data, and folders with one file, are not modules', () => {
   const roots = detectModuleRoots(files([
     'src/__tests__/fixtures/app/package.json', 'src/__tests__/fixtures/app/index.js',

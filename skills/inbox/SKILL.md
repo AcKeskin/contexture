@@ -1,6 +1,7 @@
 ---
 name: inbox
 description: "Queue a request for a later session in .claude/inbox.md, list the open ones, or close one with what happened. Any tool can add (cron, a script, a button); the next session start lists open items. Use on /inbox, or to close an item the session-start list showed."
+disable-model-invocation: true
 ---
 
 # inbox

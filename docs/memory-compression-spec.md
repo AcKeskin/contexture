@@ -70,6 +70,13 @@ if it adds a firing condition the rule doesn't already imply.
   degrades into a generic lesson.
 - **`description` and MEMORY.md hook** — the discovery surfaces. Human-legible.
 
+## Check before writing
+
+`skills/memory-audit/recompress-check.mjs <before> <after>` fails a recompression
+that is not smaller, changes the frontmatter or a fenced code block, or loses an
+inline code span, URL, path (basename is enough) or number. It warns when a
+heading is gone or there are fewer negations. Dropped why-lines pass.
+
 ## Worked example
 
 Before (1,050 B body):

@@ -101,7 +101,7 @@ Read `## Confirmed slice` (and any answered slice card). Invoke [spec](../spec/S
 
 ### Stage 4: review / fix
 
-1. [review](../review/SKILL.md) the run branch's diff against `origin/<base>`, and run `test`.
+1. Read the request, `contract.md` and the diff before earlier stages' notes; re-run any claim you lean on. [review](../review/SKILL.md) the run branch's diff against `origin/<base>`, and run `test`.
 2. With a declared `capture`: before/after pairs for the screen states the change touches, from `origin/<base>` and from the WIP commit (not `git stash`, which other worktrees share). A capture that writes tracked files: copy the images out of the repo and restore the files. Compare only the regions the change touched. When the repo has a visual contract, skip this step: after this stage records `done`, **the loop** captures every state from a fresh worktree of `origin/<base>` and from the run branch, diffs each pair above the state's noise floor, and starts the visual critic as its own session for the states that changed. Do not capture for the critic and do not judge the captures yourself. Leave the run branch's worktree in place and built, since the loop captures from it; a `needs-revision` verdict brings the run back here with `visual/verdicts.json` to fix first.
 3. Findings become fix steps; commit each round and log it (`decide`, the commit as evidence). Record a fingerprint per round (tree hash, first failing line, any denied action). The same fingerprint for 3 rounds, or `retry_cap` rounds, ends the stage: `outcome <run> 4 stuck "<what it tried, why it stopped>"`.
 4. Fill each completion item's `evidence:` in `contract.md` as it is met: the command plus an output excerpt, or a file path.

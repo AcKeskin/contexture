@@ -1,5 +1,6 @@
 ---
 description: Scaffold a new Claude Code subagent under agents/ — interview-driven, forces job-to-be-done, pre-flight questions, anti-patterns, and debugging workflow. Writes one .md file with full structure and a settings/MEMORY.md side-effect-free preview.
+disable-model-invocation: true
 ---
 
 Run the `new-agent` skill for the current context.

@@ -9,6 +9,12 @@
 // the basename when the basename is specific enough (not index.ts, main.go...).
 // Only memories with kind warning/lesson, or under warnings/ or lessons/, count.
 //
+// PreToolUse (Bash, PowerShell): a warning or lesson whose front matter lists
+// `commands:` globs (`commands: ["npm test*", "dotnet ef *"]`, or a YAML list)
+// is shown before the first matching command, once per memory per session.
+// `*` matches anything; a glob is matched against each part of a chained command.
+// Command triggers from NHTanvir/agent-lessons-memory (MIT, read 2026-12-16).
+//
 // Advisory only, once per file per session. Fails open.
 
 const fs = require('fs');
@@ -17,6 +23,7 @@ const io = require('./lib/hook-io');
 const { memoryRoot, listMemoryFiles } = require('./lib/memory-root');
 
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 const KIND_RE = /^\s*kind:\s*["']?(warning|lesson)\b/m;
 const GENERIC_STEMS = new Set([
   'index', 'main', 'mod', 'lib', 'app', 'init', '__init__', 'readme', 'package',
@@ -72,6 +79,44 @@ function findHits(root, rel) {
   return hits;
 }
 
+// `commands: ["a*", "b"]` or `commands:` followed by `  - a*` lines.
+function commandGlobs(fm) {
+  const inline = /^\s*commands:\s*\[(.*)\]\s*$/m.exec(fm);
+  if (inline) return inline[1].split(',').map((g) => g.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+  const block = /^\s*commands:\s*\r?\n((?:\s+-\s*.+\r?\n?)+)/m.exec(fm);
+  if (!block) return [];
+  return block[1].split(/\r?\n/).map((l) => l.replace(/^\s+-\s*/, '').trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+}
+
+function commandParts(command) {
+  return String(command).split(/&&|\|\||;|\|/).map((s) => s.trim().replace(/\s+/g, ' ')).filter(Boolean);
+}
+
+function findCommandHits(root, command) {
+  const parts = commandParts(command);
+  const hits = [];
+  for (const file of listMemoryFiles(root)) {
+    let text;
+    try {
+      text = fs.readFileSync(file, 'utf8');
+    } catch {
+      continue;
+    }
+    const fm = frontmatter(text);
+    if (/^\s*superseded_by:/m.test(fm)) continue;
+    if (!isWarningOrLesson(file, root, fm)) continue;
+    const globs = commandGlobs(fm);
+    if (!globs.some((g) => parts.some((p) => io.globToRegex(g).test(p)))) continue;
+    hits.push({
+      name: field(fm, 'name') || path.basename(file, '.md'),
+      description: field(fm, 'description'),
+      rel: io.normalise(path.relative(root, file)),
+    });
+    if (hits.length >= MAX_HITS) break;
+  }
+  return hits;
+}
+
 function alreadySeen(sessionId, rel) {
   const p = io.hookStateFile('file-history', sessionId);
   const seen = io.readJsonIfExists(p) || [];
@@ -84,8 +129,23 @@ function alreadySeen(sessionId, rel) {
   return false;
 }
 
+function render(hits) {
+  return hits.map((h) => `- ${h.name}${h.description ? ': ' + h.description : ''} (memory/${h.rel})`).join('\n');
+}
+
+function onCommand(payload) {
+  const command = payload.tool_input && payload.tool_input.command;
+  if (typeof command !== 'string') return io.allow();
+  const root = memoryRoot(io.projectRoot());
+  if (!root) return io.allow();
+  const hits = findCommandHits(root, command).filter((h) => !alreadySeen(io.sessionId(payload), 'cmd:' + h.rel));
+  if (hits.length === 0) return io.allow();
+  io.addContext('PreToolUse', `Recorded warnings or lessons are about this command. Read them before it runs if they apply:\n${render(hits)}`);
+}
+
 async function main() {
   const payload = await io.readPayload();
+  if (SHELL_TOOLS.has(payload.tool_name)) return onCommand(payload);
   if (!WRITE_TOOLS.has(payload.tool_name)) return io.allow();
   const input = payload.tool_input || {};
   const raw = input.file_path || input.notebook_path || input.path;
@@ -103,10 +163,9 @@ async function main() {
   const hits = findHits(root, rel);
   if (hits.length === 0) return io.allow();
 
-  const lines = hits.map((h) => `- ${h.name}${h.description ? ': ' + h.description : ''} (memory/${h.rel})`);
   io.addContext(
     'PreToolUse',
-    `Recorded warnings or lessons name ${rel}. Read them before this edit if they apply:\n${lines.join('\n')}`
+    `Recorded warnings or lessons name ${rel}. Read them before this edit if they apply:\n${render(hits)}`
   );
 }
 

@@ -1,5 +1,6 @@
 ---
 description: Observe a scope's dominant code conventions and write a project-tier conventions.md that overrides universal defaults for that scope — hybrid deterministic+model detection, per-category propose-confirm, language-pro-delegated authoring
+disable-model-invocation: true
 ---
 
 Run the `extract-conventions` skill for the current context.

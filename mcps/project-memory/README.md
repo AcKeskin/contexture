@@ -17,6 +17,7 @@ Tools over `~/.claude/projects/<slug>/memory/` and its siblings:
 | `find_symbol` | Where a name is defined: file, line span, kind, exported. |
 | `tests_for` | Test files that reach a file or symbol through imports. |
 | `write_memory` | Append a scratch observation. Canonical writes are refused; `/capture` owns them. |
+| `search_transcripts` | Search this project's Claude Code transcripts (`~/.claude/projects/<slug>/*.jsonl`) by who: `heard` (user), `said` (agent), `ran` (shell commands). Skips re-injected text (CLAUDE.md, reminders, compaction summaries). Hits cite `file:line`; `cite` returns one record. From chad-loder/tx-rs (MIT). |
 | `write_handoff` / `list_handoffs` / `claim_handoff` | Cross-tool handoffs in `<slug>/handoffs/`. One agent leaves a note (next steps, what failed, open questions); the next claims it. Each claim is a rename, so a handoff is claimed once. |
 
 ## What it does not do

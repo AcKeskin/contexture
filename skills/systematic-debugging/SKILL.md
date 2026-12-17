@@ -156,7 +156,7 @@ Finish each phase before the next: a fix without a known root cause is a guess.
 
 3. **Verify Before Continuing**
    - Did it work? Yes → Phase 4
-   - Didn't work? Form NEW hypothesis
+   - Didn't work? Write down the hypothesis as ruled out, with the command you ran and its actual vs expected output, then form a NEW one
    - DON'T add more fixes on top
 
 4. **When You Don't Know**

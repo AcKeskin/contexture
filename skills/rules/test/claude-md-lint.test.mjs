@@ -4,7 +4,11 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { lint } from '../claude-md-lint.mjs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { lint, ruleLines } from '../claude-md-lint.mjs';
+
+const CLI = fileURLToPath(new URL('../claude-md-lint.mjs', import.meta.url));
 
 function project(files) {
   const root = mkdtempSync(join(tmpdir(), 'md-lint-'));
@@ -60,6 +64,19 @@ test('a link with a bare % does not crash the run', () => {
   const root = project({ '50%off.md': '', 'CLAUDE.md': 'See [sale](50%off.md) and [old](100%gone.md).' });
   try {
     assert.deepEqual(lint(root).map((f) => `${f.kind} ${f.detail}`), ['LINK 100%gone.md']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('--rules lists bullets and order lines, not code or headings', () => {
+  const root = project({ 'CLAUDE.md': ['# Rules', '- Keep functions small.', 'Never push to main.', 'Some prose here.', '```', '- not a rule', '```', '2. Run `npm test` first.', '- <!-- id: x --> Tagged.'].join('\n') });
+  try {
+    const got = ruleLines(join(root, 'CLAUDE.md'), root).map((r) => `${r.n} ${r.chars} ${r.detail}`);
+    assert.deepEqual(got, ['2 21 Keep functions small.', '3 19 Never push to main.', '8 21 Run `npm test` first.', '9 7 Tagged.']);
+    const out = execFileSync(process.execPath, [CLI, join(root, 'CLAUDE.md'), '--rules'], { encoding: 'utf8' });
+    assert.match(out, /^CLAUDE\.md:2 \(21\) Keep functions small\./m);
+    assert.match(out, /4 rule lines, 68 chars in 1 files/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -29,6 +29,10 @@ import {
   claimHandoffSchema,
   claimHandoffHandler,
 } from "./tools/handoff.js";
+import {
+  searchTranscriptsSchema,
+  searchTranscriptsHandler,
+} from "./tools/search-transcripts.js";
 
 const server = new McpServer({
   name: "project-memory",
@@ -110,6 +114,13 @@ server.tool(
   "Claim an open handoff and get its full text. Each handoff can be claimed once; omit id for the newest.",
   claimHandoffSchema,
   claimHandoffHandler,
+);
+
+server.tool(
+  "search_transcripts",
+  "Search this project's Claude Code session transcripts for what the user wrote (heard), what the agent wrote (said) or the shell commands it ran (ran). Skips text the harness re-injects (CLAUDE.md, reminders, compaction summaries). Each hit cites file:line; pass it as `cite` for the full record. Use to recall a past decision or command nobody wrote down.",
+  searchTranscriptsSchema,
+  searchTranscriptsHandler,
 );
 
 async function main() {

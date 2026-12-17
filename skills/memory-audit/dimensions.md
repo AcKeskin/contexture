@@ -41,4 +41,6 @@ Resolution per finding: **demote** (drop `relevance: always`, or retire it with 
 
 Resolution: **recompress** (apply the spec, show before/after, write on confirm) or **skip**.
 
+Before showing a recompression, write it to a temp file and run `node <this skill's folder>/recompress-check.mjs <memory file> <temp file>` (the script sits next to this file). A FAIL (not smaller, frontmatter changed, a code block changed, or an inline code span, URL, path or number lost) means rework it or skip; never offer it for writing. Show any WARN (a heading gone, fewer negations) with the before/after, since a dropped "not" flips a rule.
+
 This dimension is judgment-heavy; lean toward flagging-for-review over auto-action. When unsure whether a memory is stale, surface it as "user judgment required" per §5's resolution flow rather than asserting it's dead.

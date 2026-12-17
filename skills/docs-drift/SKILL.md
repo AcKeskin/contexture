@@ -1,6 +1,6 @@
 ---
 name: docs-drift
-description: "Find docs that still name a flag, export or file the code removed or renamed in recent commits, and suggest the corrected sentence for each. Read-only report. Use on /docs-drift, or before a release or snapshot."
+description: "Find docs and memory notes that still name a flag, export, env var or file the code removed or renamed in recent commits, and suggest the corrected sentence for each. Read-only report. Use on /docs-drift, or before a release or snapshot."
 disable-model-invocation: true
 ---
 
@@ -20,7 +20,10 @@ What it finds, from the commits in the window:
 
 - **flag**: a `--name` removed from code that no tracked code file has any more.
 - **export**: an exported function, class or const removed the same way.
+- **env**: an env var name the code stopped reading (`process.env.X`, `os.environ`, `getenv`, `$env:X` and the like). A name still in a tracked file such as `.env.example` is not gone.
 - **renamed** / **deleted**: a file path (or its file name, when no tracked file keeps that name) that moved or went away.
+
+Besides tracked Markdown, it reads the project's memory notes (`~/.claude/projects/<project>/memory/`) and lists their hits as `memory/<file>`. A stale memory is fixed by editing or archiving the note, same as /memory-audit.
 
 It reads tokens from code files only (not data files or reports), and skips `CHANGELOG`, `HISTORY` and `RELEASES` files, which name old things on purpose.
 

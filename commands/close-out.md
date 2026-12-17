@@ -1,5 +1,6 @@
 ---
 description: Close out the scope chain on a shipped slug — reconcile shipped reality into the canonical spec, retire spent plan/blueprint artefacts to a dated archive folder, record one ship line. The terminus after /execute meets done-criteria.
+disable-model-invocation: true
 ---
 
 Run the `close-out` skill for the given slug.

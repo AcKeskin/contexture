@@ -25,6 +25,209 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-17 — Skills hub lists 19 less-used skills through one index; review: finding-check.mjs checks each finding's quote at its file:line, merge-cover.mjs checks no agent finding is lost, gate-scan has default risk paths, five real-bug calibration cases; new hooks: output-trim shortens long Bash output, reread-stub replaces unchanged re-reads, search-root guard, opt-in session title, outgoing text check for commit messages and gh bodies, command-triggered lessons with a fail-fix-pass capture nudge, opt-in clone gate for agent config; contexture-ui Decisions tab with record_decision (can be turned off); project-memory search_transcripts tool; new /token-report; orchestrate Q0 goal check; memory as_of sha, memory-audit changed-files and recompress checks; docs-drift checks env var names; write-tests pairwise rows; interview questions where yes takes the recommended answer; rules lint-md --sort; codemap: outermost CMakeLists.txt marks a module.
+
+_81 added, 95 changed, 4 removed._
+
+### Bootstrap
+- changed `bootstrap/lib/enablement.js`
+
+### CLAUDE.md imports
+- changed `claude-md/memory-capture.md`
+
+### Commands
+- added `commands/token-report.md`
+- changed `commands/autonomize.md`
+- changed `commands/brainstorm.md`
+- changed `commands/checkpoint.md`
+- changed `commands/close-out.md`
+- changed `commands/coordinate.md`
+- changed `commands/envision.md`
+- changed `commands/extract-conventions.md`
+- changed `commands/glossary.md`
+- changed `commands/human-view.md`
+- changed `commands/inbox.md`
+- changed `commands/memory-audit.md`
+- changed `commands/new-agent.md`
+- changed `commands/new-agents-md.md`
+- changed `commands/orchestrate.md`
+- changed `commands/pr-triage.md`
+- changed `commands/rules.md`
+- changed `commands/update-changelog.md`
+- changed `commands/work-state.md`
+- changed `commands/write-tests.md`
+
+### Docs
+- changed `docs/mcp-memory.md`
+- changed `docs/memory-compression-spec.md`
+- changed `docs/reference.md`
+- changed `docs/security-hooks.md`
+- changed `docs/skills-catalog.md`
+
+### Hooks
+- added `hooks/clone-gate.js`
+- added `hooks/fix-lesson-nudge.js`
+- added `hooks/outgoing-text-check.js`
+- added `hooks/output-trim.js`
+- added `hooks/reread-stub.js`
+- added `hooks/search-root-guard.js`
+- added `hooks/search-root-guard.test.js`
+- added `hooks/session-title.js`
+- added `hooks/tests/clone-gate.test.js`
+- added `hooks/tests/fix-lesson-nudge.test.js`
+- added `hooks/tests/outgoing-text-check.test.js`
+- added `hooks/tests/output-trim.test.js`
+- added `hooks/tests/reread-stub.test.js`
+- added `hooks/tests/session-title.test.js`
+- changed `hooks/coordinate-autoregister.js`
+- changed `hooks/file-history-precheck.js`
+- changed `hooks/hooks.json`
+- changed `hooks/inbox-nudge.js`
+- changed `hooks/tests/context-hooks.test.js`
+
+### MCP servers
+- added `mcps/project-memory/src/lib/transcripts.ts`
+- added `mcps/project-memory/src/tools/search-transcripts.ts`
+- added `mcps/project-memory/test/search-transcripts.test.ts`
+- changed `mcps/project-memory/README.md`
+- changed `mcps/project-memory/dist/project-memory.cjs`
+- changed `mcps/project-memory/src/index.ts`
+- changed `mcps/project-memory/src/lib/paths.ts`
+
+### Other
+- added `evals/review-real-LICENSE`
+- added `evals/review-real-delay-with-timers/case.yaml`
+- added `evals/review-real-delay-with-timers/graders/finds-fix.md`
+- added `evals/review-real-delay-with-timers/scaffold.sh`
+- added `evals/review-real-dot-path-set/case.yaml`
+- added `evals/review-real-dot-path-set/graders/finds-fix.md`
+- added `evals/review-real-dot-path-set/scaffold.sh`
+- added `evals/review-real-limit-concurrency/case.yaml`
+- added `evals/review-real-limit-concurrency/graders/finds-fix.md`
+- added `evals/review-real-limit-concurrency/scaffold.sh`
+- added `evals/review-real-retry-undefined-options/case.yaml`
+- added `evals/review-real-retry-undefined-options/graders/finds-fix.md`
+- added `evals/review-real-retry-undefined-options/scaffold.sh`
+- added `evals/review-real-slugify-counter/case.yaml`
+- added `evals/review-real-slugify-counter/graders/finds-fix.md`
+- added `evals/review-real-slugify-counter/scaffold.sh`
+- added `evals/trigger-brainstorm/graders/skill-read.md`
+- added `evals/trigger-checkpoint/graders/skill-read.md`
+- added `evals/trigger-rules/graders/skill-read.md`
+- added `evals/trigger-work-state/graders/skill-read.md`
+- added `mods/contexture-ui/hooks/decisions-tab.tsx`
+- added `mods/contexture-ui/hooks/decisions.ts`
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `README.md`
+- changed `cursor/hooks.json`
+- changed `evals/README.md`
+- changed `evals/REVIEW-CALIBRATION.md`
+- changed `mods/contexture-ui/README.md`
+- changed `mods/contexture-ui/hooks/register.tsx`
+- changed `mods/contexture-ui/hooks/work-pane.tsx`
+- changed `mods/contexture-ui/tests/pane.test.tsx`
+- changed `mods/contexture-ui/types/index.d.ts`
+- changed `scripts/build-plugin.js`
+- changed `scripts/census-shims.js`
+- changed `scripts/cli-json.test.js`
+- changed `scripts/lint-skills.js`
+- removed `evals/trigger-brainstorm/graders/skill-fired.md`
+- removed `evals/trigger-checkpoint/graders/skill-fired.md`
+- removed `evals/trigger-rules/graders/skill-fired.md`
+- removed `evals/trigger-work-state/graders/skill-fired.md`
+
+### Settings
+- changed `settings/settings.template.json`
+
+### Skills
+- added `skills/autonomize/agents/openai.yaml`
+- added `skills/brainstorm/agents/openai.yaml`
+- added `skills/checkpoint/agents/openai.yaml`
+- added `skills/close-out/agents/openai.yaml`
+- added `skills/coordinate/agents/openai.yaml`
+- added `skills/deliver/agents/openai.yaml`
+- added `skills/envision/agents/openai.yaml`
+- added `skills/extract-conventions/agents/openai.yaml`
+- added `skills/glossary/agents/openai.yaml`
+- added `skills/human-view/agents/openai.yaml`
+- added `skills/inbox/agents/openai.yaml`
+- added `skills/memory-audit/agents/openai.yaml`
+- added `skills/memory-audit/as-of-check.mjs`
+- added `skills/memory-audit/as-of-check.test.mjs`
+- added `skills/memory-audit/recompress-check.mjs`
+- added `skills/memory-audit/recompress-check.test.mjs`
+- added `skills/more-skills/SKILL.md`
+- added `skills/more-skills/build-index.mjs`
+- added `skills/more-skills/build-index.test.mjs`
+- added `skills/more-skills/hub.json`
+- added `skills/new-agent/agents/openai.yaml`
+- added `skills/new-agents-md/agents/openai.yaml`
+- added `skills/orchestrate/agents/openai.yaml`
+- added `skills/orchestrate/goal-check.md`
+- added `skills/pr-triage/agents/openai.yaml`
+- added `skills/retrospect-core/agents/openai.yaml`
+- added `skills/review/finding-check.mjs`
+- added `skills/review/finding-check.test.mjs`
+- added `skills/review/merge-cover.mjs`
+- added `skills/review/merge-cover.test.mjs`
+- added `skills/review/verify.md`
+- added `skills/rules/agents/openai.yaml`
+- added `skills/token-report/SKILL.md`
+- added `skills/token-report/agents/openai.yaml`
+- added `skills/token-report/token-report.mjs`
+- added `skills/token-report/token-report.test.mjs`
+- added `skills/update-changelog/agents/openai.yaml`
+- added `skills/work-state/agents/openai.yaml`
+- added `skills/write-tests/agents/openai.yaml`
+- added `skills/write-tests/pairwise.mjs`
+- added `skills/write-tests/pairwise.test.mjs`
+- changed `skills/autonomize/SKILL.md`
+- changed `skills/brainstorm/SKILL.md`
+- changed `skills/capture/SKILL.md`
+- changed `skills/checkpoint/SKILL.md`
+- changed `skills/close-out/SKILL.md`
+- changed `skills/coordinate/SKILL.md`
+- changed `skills/cycle/SKILL.md`
+- changed `skills/cycle/review-mode.md`
+- changed `skills/deliver/SKILL.md`
+- changed `skills/docs-drift/SKILL.md`
+- changed `skills/docs-drift/docs-drift.mjs`
+- changed `skills/docs-drift/docs-drift.test.mjs`
+- changed `skills/envision/SKILL.md`
+- changed `skills/extract-conventions/SKILL.md`
+- changed `skills/glossary/SKILL.md`
+- changed `skills/human-view/SKILL.md`
+- changed `skills/inbox/SKILL.md`
+- changed `skills/memory-audit/SKILL.md`
+- changed `skills/memory-audit/dimensions.md`
+- changed `skills/new-agent/SKILL.md`
+- changed `skills/new-agents-md/SKILL.md`
+- changed `skills/orchestrate/SKILL.md`
+- changed `skills/orchestrate/converge.md`
+- changed `skills/orchestrate/reference.md`
+- changed `skills/orchestrate/unit-contract.md`
+- changed `skills/pr-triage/SKILL.md`
+- changed `skills/retrospect-core/SKILL.md`
+- changed `skills/review/SKILL.md`
+- changed `skills/review/gate-scan.mjs`
+- changed `skills/review/gate-scan.test.mjs`
+- changed `skills/review/gates.md`
+- changed `skills/review/report.md`
+- changed `skills/rules/SKILL.md`
+- changed `skills/rules/claude-md-lint.mjs`
+- changed `skills/rules/test/claude-md-lint.test.mjs`
+- changed `skills/spec/SKILL.md`
+- changed `skills/systematic-debugging/SKILL.md`
+- changed `skills/update-changelog/SKILL.md`
+- changed `skills/update-codemap/SKILL.md`
+- changed `skills/update-codemap/modules.mjs`
+- changed `skills/update-codemap/spec.md`
+- changed `skills/update-codemap/test/modules.test.mjs`
+- changed `skills/work-state/SKILL.md`
+- changed `skills/write-tests/SKILL.md`
+
 ## 2026-12-09 — Guard hooks: only the user can arm allow-skip-hooks or run user-only commands, guard messages ask the user, kill guard gets its own switch and allow list, new broad-kill and opt-in low-disk guards; cost: statusline plan usage forecast, install-check warns on API-key billing and short transcript retention, hook-cost.js, MCP instruction length check, cycle stages see their spend cap; review: gate-scan tags unawaited assertions and fixed waits, new correctness questions, removed tests need a stand-in, checks prove the running build is the new one; cycle checks prior-art quotes; one --json reply shape for scripts; new-mcp audit; Keep warm cache option in contexture-ui; codemap Changes with / Used from outside, cold-reader walk lens, legacy and stable-surfaces rules.
 
 _18 added, 83 changed, 0 removed._

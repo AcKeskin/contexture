@@ -1,6 +1,7 @@
 ---
 name: coordinate
 description: "Keep multiple live Claude sessions aligned via a shared, file-based session board (.claude/sessions-active.md, gitignored) — session ownership, hand-off notes, file/slug collision detection; a session can claim coordinator to assign work. No daemon or polling. Use on /coordinate [register|check|handoff|coordinator|done], \"what are other sessions doing\", \"hand off to the other session\". Mode A."
+disable-model-invocation: true
 ---
 
 # coordinate

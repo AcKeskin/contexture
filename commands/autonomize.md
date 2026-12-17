@@ -1,5 +1,6 @@
 ---
 description: Set or show the goal-directed autonomy contract (effort / stopping / ask) that the workflow organs read at their decision points — how hard to push, when to stop, when to ask. Propose-confirm, never auto-fires.
+disable-model-invocation: true
 ---
 
 Run the `autonomize` skill for the current context.

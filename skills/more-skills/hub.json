@@ -1,0 +1,24 @@
+{
+  "comment": "Skills listed only through more-skills. Each keeps its /name command; build-index.mjs writes the index into SKILL.md.",
+  "skills": [
+    "autonomize",
+    "brainstorm",
+    "checkpoint",
+    "close-out",
+    "coordinate",
+    "envision",
+    "extract-conventions",
+    "glossary",
+    "human-view",
+    "inbox",
+    "memory-audit",
+    "new-agent",
+    "new-agents-md",
+    "orchestrate",
+    "pr-triage",
+    "rules",
+    "update-changelog",
+    "work-state",
+    "write-tests"
+  ]
+}

@@ -1,5 +1,6 @@
 ---
 description: Append a dated line to the project's canonical CHANGELOG.md (the "what shipped, newest first" record) via propose-confirm — one writer, several callers
+disable-model-invocation: true
 ---
 
 Run the `update-changelog` skill for the current context.

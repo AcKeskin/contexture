@@ -20,6 +20,8 @@
 // the project wants a human to look at whatever the findings, one per line:
 //   - `snapshot.sh` — publishes the public plugin
 //   - `hooks/**` — runs on every tool call
+// With no file, DEFAULT_ATTENTION applies (migrations, schema, secrets, auth, money,
+// infra); `--attention none` turns attention off.
 // Exit 0 on success, 2 on bad usage or an unreadable diff.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -235,6 +237,24 @@ export function parseAttention(text) {
   return rules;
 }
 
+// Used when the project has no attention file: paths where a wrong change is costly
+// whatever the tests say. Docs are left out, so a README in auth/ is not flagged.
+// From ModelMancerHQ/ModelMancer core/paths.ts (MIT, read 2026-12-16).
+const DOC_PATH = /\.(md|mdx|rst|txt)$/i;
+export const DEFAULT_ATTENTION = [
+  [/(^|\/)(migrations?|migrate)\//i, 'default: database migration'],
+  [/(^|\/)(schema\.prisma|schema\.rb|schema\.sql|structure\.sql)$/, 'default: database schema'],
+  [/(^|\/)\.env(\.(?!example$|sample$|template$|dist$)[^/]+)?$/, 'default: secrets file'],
+  [/(^|\/)(secrets?|credentials?)([._-][^/]*)?$/i, 'default: secrets file'],
+  [/(^|\/)(auth|authn|authz|security|crypto|iam|permissions|acl)\//i, 'default: auth or security code'],
+  // Whole stems only: auth.ts, auth_service.py, AuthController.cs; not author.ts. No `token`:
+  // in an AI tool or a UI it is mostly LLM or design tokens (TokenDisplay.tsx, tokens.css).
+  [/(^|\/)(auth|oauth|jwt|password|crypto|credential)s?([_.-][^/]*)?\.[a-z0-9]+$/i, 'default: auth or security code'],
+  [/(^|\/)(Auth|OAuth|Jwt|JWT|Password|Crypto|Credential)s?[A-Z][^/]*\.[a-z0-9]+$/, 'default: auth or security code'],
+  [/(^|\/)(payments?|billing|invoices?|checkout|ledger|wallet)\//i, 'default: money logic'],
+  [/(^|\/)(terraform|infra|infrastructure|k8s|kubernetes|helm)\/|\.(tf|tfvars)$|(^|\/)(Dockerfile|docker-compose\.ya?ml)$/, 'default: infrastructure'],
+].map(([re, why]) => ({ glob: re.source, re: { test: (p) => !DOC_PATH.test(p) && re.test(p) }, why }));
+
 /** Changed paths that match an attention rule, first rule wins. */
 export function matchAttention(paths, rules) {
   const out = [];
@@ -255,7 +275,7 @@ function fail(json, code, message, hint) {
 function main() {
   const args = process.argv.slice(2);
   const json = args.includes('--json');
-  const usage = 'usage: node gate-scan.mjs --git <ref> | --file <diff> [--attention <file>] [--json]';
+  const usage = 'usage: node gate-scan.mjs --git <ref> | --file <diff> [--attention <file> | none] [--json]';
   let text;
   try {
     if (args[0] === '--git' && args[1]) {
@@ -271,9 +291,11 @@ function main() {
   const { tags, listed, generated, agent } = scan(text);
   const ai = args.indexOf('--attention');
   const attentionFile = ai >= 0 ? args[ai + 1] : '.claude/review-attention.md';
-  const attention = attentionFile && existsSync(attentionFile)
-    ? matchAttention(parseDiff(text).flatMap((f) => (f.from ? [f.path, f.from] : [f.path])), parseAttention(readFileSync(attentionFile, 'utf8')))
-    : [];
+  const rules = attentionFile === 'none' ? []
+    : existsSync(attentionFile) ? parseAttention(readFileSync(attentionFile, 'utf8'))
+    : ai >= 0 ? fail(json, 'read', `no attention file ${attentionFile}`, 'give a path that exists, or --attention none')
+    : DEFAULT_ATTENTION;
+  const attention = matchAttention(parseDiff(text).flatMap((f) => (f.from ? [f.path, f.from] : [f.path])), rules);
   const summary = { listed: listed.reduce((n, f) => n + f.hunks.length, 0), tagged: tags.length, generated: generated.length, agent: agent.length };
   if (json) {
     const files = (fs) => fs.map(({ path, added, removed }) => ({ path, added, removed }));

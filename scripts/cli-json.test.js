@@ -57,11 +57,28 @@ test('claude-md-lint: findings in data, missing folder is ok:false', () => {
   assert.deepEqual([gone.status, gone.body.error.code], [2, 'read']);
 });
 
+test('as-of-check: usage and read errors are ok:false with exit 2', () => {
+  const usage = run('skills/memory-audit/as-of-check.mjs', ['--json']);
+  assert.deepEqual([usage.status, usage.body.ok, usage.body.error.code], [2, false, 'usage']);
+  const missing = run('skills/memory-audit/as-of-check.mjs', [path.join(tmp(), 'none'), '--json']);
+  assert.deepEqual([missing.status, missing.body.ok, missing.body.error.code], [2, false, 'read']);
+});
+
+test('recompress-check: usage error is ok:false with exit 2', () => {
+  const r = run('skills/memory-audit/recompress-check.mjs', ['--json']);
+  assert.deepEqual([r.status, r.body.ok, r.body.error.code], [2, false, 'usage']);
+});
+
 test('install-check: results array under data', () => {
   const r = run('skills/install-check/install-check.mjs', ['--offline', '--json']);
   assert.equal(r.body.ok, true);
   assert.ok(Array.isArray(r.body.data));
   assert.ok(r.body.data.every((c) => c.status && c.name));
+});
+
+test('token-report: no transcripts is ok:false with exit 2', () => {
+  const r = run('skills/token-report/token-report.mjs', ['--project', tmp(), '--days', '1', '--json']);
+  assert.deepEqual([r.status, r.body.ok, r.body.error.code], [2, false, 'no-transcripts']);
 });
 
 test('mcp-tool-cost: usage error is ok:false with exit 2', () => {

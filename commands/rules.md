@@ -1,5 +1,6 @@
 ---
 description: Manage the architectural-rule overlay — list / disable / enable / edit / sync / where across shipped / company / user / project tiers
+disable-model-invocation: true
 ---
 
 Run the `rules` skill for the architectural-rule overlay system.

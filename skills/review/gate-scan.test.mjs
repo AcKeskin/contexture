@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { matchAttention, parseAttention, scan } from './gate-scan.mjs';
+import { DEFAULT_ATTENTION, matchAttention, parseAttention, scan } from './gate-scan.mjs';
 
 const diff = (path, hunk) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1,4 +1,4 @@\n${hunk}\n`;
 const tagsOf = (text) => scan(text).tags.map((t) => t.tag);
@@ -212,7 +212,7 @@ test('attention rules: globs, reasons, CRLF, other lines ignored', () => {
   ]);
 });
 
-test('CLI prints ATTENTION from the project file, and nothing without one', () => {
+test('CLI prints ATTENTION from the project file, and no default hit for plain paths', () => {
   const dir = mkdtempSync(join(tmpdir(), 'gate-scan-'));
   const script = fileURLToPath(new URL('./gate-scan.mjs', import.meta.url));
   try {
@@ -263,4 +263,41 @@ test('fixed waits in tests are tagged', () => {
   assert.deepEqual(tagsOf(diff('Tests/ATests.cs', '+        await Task.Delay(100);')), ['fixed-wait']);
   assert.deepEqual(tagsOf(diff('src/a.test.ts', '+  await waitFor(() => screen.getByText(\'Saved\'))')), []);
   assert.deepEqual(tagsOf(diff('src/a.py', '+    time.sleep(1)')), []);
+});
+
+test('default attention: risky paths flagged, look-alikes and docs not', () => {
+  const hit = (p) => matchAttention([p], DEFAULT_ATTENTION).map((a) => a.why)[0];
+  assert.equal(hit('db/migrations/001_init.sql'), 'default: database migration');
+  assert.equal(hit('prisma/schema.prisma'), 'default: database schema');
+  assert.equal(hit('.env'), 'default: secrets file');
+  assert.equal(hit('app/.env.production'), 'default: secrets file');
+  assert.equal(hit('config/credentials.yml'), 'default: secrets file');
+  assert.equal(hit('src/auth/session.ts'), 'default: auth or security code');
+  assert.equal(hit('src/auth.ts'), 'default: auth or security code');
+  assert.equal(hit('api/auth_service.py'), 'default: auth or security code');
+  assert.equal(hit('Controllers/AuthController.cs'), 'default: auth or security code');
+  assert.equal(hit('src/billing/charge.go'), 'default: money logic');
+  assert.equal(hit('infra/main.tf'), 'default: infrastructure');
+  assert.equal(hit('Dockerfile'), 'default: infrastructure');
+  for (const p of ['src/author.ts', 'src/tokenizer.ts', 'src/theme/tokens.ts', 'src/TokenDisplay.tsx', 'src/session.ts', '.env.example', 'src/auth/README.md', 'docs/billing/overview.md', 'src/Authority.cs', 'src/secretary.py']) {
+    assert.equal(hit(p), undefined, p);
+  }
+});
+
+test('CLI: defaults without a file, a project file replaces them, none turns them off', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-scan-'));
+  const script = fileURLToPath(new URL('./gate-scan.mjs', import.meta.url));
+  try {
+    writeFileSync(join(dir, 'pr.diff'), diff('db/migrations/002.sql', '+ALTER TABLE a;') + diff('hooks/a.js', '+x'));
+    const run = (...a) => execFileSync(process.execPath, [script, '--file', 'pr.diff', ...a], { cwd: dir }).toString();
+    assert.match(run(), /^ATTENTION db\/migrations\/002\.sql \| default: database migration$/m);
+    assert.doesNotMatch(run('--attention', 'none'), /ATTENTION/);
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'review-attention.md'), '- `hooks/**` — runs on every tool call\n');
+    assert.doesNotMatch(run(), /ATTENTION db/);
+    assert.match(run(), /^ATTENTION hooks\/a\.js \| runs on every tool call$/m);
+    assert.throws(() => execFileSync(process.execPath, [script, '--file', 'pr.diff', '--attention', 'nope.md'], { cwd: dir, stdio: 'pipe' }));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

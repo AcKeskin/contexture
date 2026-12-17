@@ -4,8 +4,8 @@ Read at Q4, once the units return.
 
 ### Q4 — Converge
 
-This is the half neither existing organ owns. After the units return, convergence has **two
-stages — verify, then combine.** The verify stage is the backstop for everything Q3.5's
+This is the half neither existing organ owns. After the units return, convergence has **three
+stages — verify, combine, then check the goal.** The verify stage is the backstop for everything Q3.5's
 dispatch-time prevention didn't catch. **A unit's self-reported success is never the verdict.**
 
 **The autonomy contract's `stopping` posture shapes convergence** ([autonomize](../autonomize/SKILL.md)):
@@ -54,6 +54,15 @@ summaries.** The convergence contract (each unit's `produced:` block) is what ma
 tractable: the parent reassembles structured pieces (`summary` + verified `files_changed`)
 rather than re-parsing prose. Contradictions between units are *surfaced* for the user, never
 silently resolved.
+
+#### Stage 3 — check the goal's evidence
+
+Run the evidence from the Q0 goal statement on the combined result (the command, test or
+check; or grade against the acceptance bar). Report it with the threshold: "`npm run
+test:api` 48 s, 52 s, 47 s; 412 passed; goal met." Passing unit checks are not this check:
+units can each pass and the whole still miss the goal. If it misses, say by how much and
+which unit's part falls short; under `criteria-met` that part is re-dispatched, under the
+other postures it is recorded as outstanding.
 
 *(Branch mode — merging verified worktree branches in dependency-layer order, conflicts
 surfaced not auto-resolved — is documented in Deferred design; v1 builds agent-mode only.)*

@@ -27,8 +27,8 @@
     },
     {
       "name": "contexture-ui",
-      "version": "0.8.2",
-      "description": "Work pane and status line for contexture: files, plan steps and the rules primed this session, beside the chat.",
+      "version": "0.8.3",
+      "description": "Work pane and status line for contexture: files, plan steps, decisions and the rules primed this session, beside the chat.",
       "author": {
         "name": "Ali Can Keskin",
         "url": "https://github.com/AcKeskin"
@@ -58,6 +58,18 @@
           "title": "Keep warm",
           "description": "While the session is idle, send one silent request a few minutes before the prompt cache expires, so your next message reads the cache instead of writing it again. Billed as a cache read. Stops after 8 idle hours (1 hour on a 5-minute cache), or when a ping misses the cache.",
           "default": false
+        },
+        "decisions": {
+          "type": "boolean",
+          "title": "Decisions tab",
+          "description": "Add the Decisions tab, the record_decision tool and one system prompt line about it. Off: none of the three, and the Decisions reader does not run.",
+          "default": true
+        },
+        "decisionsReader": {
+          "type": "boolean",
+          "title": "Decisions reader",
+          "description": "At the end of each turn a small model (Haiku) lists what Claude decided on its own and what needs you, for the Decisions tab. Each turn costs one small model call. Off: Claude records them itself with record_decision.",
+          "default": false
         }
       },
       "source": "./mods/contexture-ui",
@@ -66,7 +78,7 @@
     {
       "name": "contexture-career",
       "source": "./plugins/contexture-career",
-      "version": "0.8.2",
+      "version": "0.8.3",
       "strict": false,
       "description": "Job-search skills: tailor a resume, ATS audit, cover letters, application forms, interview prep and salary negotiation, all in your own voice from a local career profile.",
       "author": {

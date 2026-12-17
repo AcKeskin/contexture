@@ -17,6 +17,7 @@ Exposes the project memory tree (`~/.claude/projects/<slug>/memory/`) and the se
 | `ranked_map` | Files most relevant to a task (personalized PageRank over `codemap.json`), with purpose and symbol lines, within a token budget | update-codemap |
 | `find_symbol` | Where a name is defined (file, line span, kind) | update-codemap |
 | `tests_for` | Test files that reach a file or symbol through imports | update-codemap |
+| `search_transcripts` | Find what the user wrote, what the agent wrote or which commands it ran in past session transcripts, with `file:line` cites | — |
 
 ### `discover` parameters
 
@@ -40,6 +41,17 @@ Array-shaped fields are CSV here because MCP tool parameters are scalar-only; th
 | `top_n` | number | no | Default 5. |
 | `since_days` | number | no | Cutoff in days. Default 30 (matches discover's auto-surface cutoff). |
 | `render_bodies` | boolean | no | Default true for sessions. |
+| `cwd` | string | no | Override working directory. |
+
+### `search_transcripts` parameters
+
+| Name | Type | Required | Notes |
+|---|---|---|---|
+| `query` | string | no | Case-insensitive; every space-separated word must appear. Needed unless `cite` is given. |
+| `who` | string | no | `heard`, `said`, `ran` or `any` (default). |
+| `since_days` | number | no | Only sessions changed in the last N days. Default 30. |
+| `limit` | number | no | Default 20, newest session first. |
+| `cite` | string | no | `<session>.jsonl:<line>` from a hit: return that record in full. |
 | `cwd` | string | no | Override working directory. |
 
 ### `get_memory` parameters

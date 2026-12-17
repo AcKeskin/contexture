@@ -1,5 +1,6 @@
 ---
 description: Audit the project's memory tree for drift — orphans, duplicates, broken relations, stale references, schema gaps. Read-only by default; proposes fixes via propose-confirm-commit. Sibling of /review for memory rather than code.
+disable-model-invocation: true
 ---
 
 Run the `memory-audit` skill.

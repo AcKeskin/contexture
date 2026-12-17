@@ -1,5 +1,6 @@
 ---
 description: Triage a PR's unresolved review comments into a checklist, then walk each to one of three outcomes — Act (route the code change to /dispatch or /orchestrate), Skip/defer, or Note (capture a decision for the reply you'll write). Never drafts or posts replies.
+disable-model-invocation: true
 ---
 
 Run the `pr-triage` skill for the current PR.

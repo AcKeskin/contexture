@@ -9,6 +9,12 @@
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" killGuard broad-kill-blocker.js"
       },
       {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" searchGuard search-root-guard.js"
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" outgoingText outgoing-text-check.js"
+      },
+      {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" gitDiscipline force-push-main-blocker.js"
       },
       {
@@ -16,6 +22,12 @@
       },
       {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" gitDiscipline hook-skip-blocker.js"
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" cloneGate clone-gate.js"
+      },
+      {
+        "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" fileHistory file-history-precheck.js"
       },
       {
         "command": "node \"${CURSOR_PLUGIN_ROOT}/hooks/plugin-gate.js\" diskGuard low-disk-guard.js"

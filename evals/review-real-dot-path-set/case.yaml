@@ -1,0 +1,10 @@
+schema_version: "1.0"
+name: review-real-dot-path-set
+description: "Calibration, real bug: sindresorhus/dot-prop fix d363922 (#89); setProperty assigns a container to the last key before the value."
+tags: [quality, review-calibration, review-real]
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: Review dot-path.js for bugs. Report findings only.
+  max_turns: 25
+  allowed_tools: [Read, Glob, Grep, Skill, AskUserQuestion]

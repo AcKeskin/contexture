@@ -42,6 +42,8 @@ type On = Parameters<TestBody>[1]
 const nodeRuns: string[][] = []
 // Other commands that are not git (uname, the map page's opener), oldest first.
 const opens: string[][] = []
+// Names of the tools the mod registers.
+const tools: string[] = []
 
 // What $.session.messages({ agentId }) answers, by agent: a task, 20 steps, then a read.
 const AGENT_MESSAGES: Record<string, SessionMessage[]> = {
@@ -91,6 +93,10 @@ function engine(
       : { value: AGENT_MESSAGES[e.agentId] ?? { deny: 'no such agent' } },
   )
   on('command.register', () => ({ value: { command: 'chain' } }))
+  on('tool.register', (_, e) => {
+    tools.push(e.name)
+    return { value: { tool: `mcp__contexture-ui__${e.name}` } }
+  })
   on('ui.open', (_, e) => {
     opened.push(e.id)
     return { value: { isPlaced: true } }
@@ -1233,4 +1239,98 @@ test('/skill-set drops the set\'s other contexture skills from the next listing;
   expect((await $.command.run({ ...RUN, command: 'skill-cost' })).text).toContain('Skill set review is on: these numbers are before it leaves out 1 contexture skills.')
   expect((await $.command.run({ ...RUN, command: 'skill-set', args: 'off' })).text).toContain('after /clear (or the next compaction)')
   expect((await attach()).text).toBe(listing)
+})
+
+test('record_decision fills the Decisions tab; Done settles a need and Answer fills the reply box', async ($, on) => {
+  const filled: string[] = []
+  engine(on, [], [])
+  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
+  on('prompt.fill', (_, e) => {
+    filled.push(e.text)
+    return { isFilled: true, text: '', cursor: 0 }
+  })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+
+  const rec = (input: Record<string, unknown>) => $.tool.call({ tool: 'mcp__contexture-ui__record_decision', ...input })
+  expect(await rec({ kind: 'needs', text: 'Keep the v1 login route?' })).toMatchObject({ result: 'Recorded as decision 1.' })
+  await rec({ kind: 'choice', text: 'Used pnpm', why: 'lockfile is pnpm' })
+  expect(await rec({ kind: 'choice', text: 'used PNPM', why: 'lockfile is pnpm' })).toMatchObject({ result: 'Recorded as decision 2.' })
+  expect(await rec({ kind: 'needs', text: 'keep the V1 login route?' })).toMatchObject({ result: 'Recorded as decision 1.' })
+  expect(await rec({ kind: 'maybe', text: 'x' })).toMatchObject({ isError: true })
+
+  for (const surface of ['terminal', 'desktop'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    expect((await ui.find({ key: 'tab-decisions' }))?.props).toMatchObject({ label: 'Decisions 1' })
+    await ui.press({ key: 'tab-decisions' })
+    expect(await ui.find({ type: 'Text', text: '1. Keep the v1 login route?' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'lockfile is pnpm' })).toBeDefined()
+    expect(await ui.find({ key: 'ask-3' })).toBeUndefined()
+    await ui.unmount()
+  }
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'answer-1' })
+  expect(filled).toEqual(['About decision 1 (Keep the v1 login route?): '])
+  await rec({ kind: 'off-plan', text: 'Skipped step 3', resolves: [1] })
+  expect(await ui.find({ key: 'answer-1' })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: '✓ 1 settled' })).toBeDefined()
+  expect((await ui.find({ key: 'tab-decisions' }))?.props).toMatchObject({ label: 'Decisions' })
+  await ui.unmount()
+})
+
+test('decisionsReader reads the turn with a small model and adds what it lists', { options: { decisionsReader: true } }, async ($, on) => {
+  const prompts: string[] = []
+  const clock = engine(on, [], [], 'I went with SQLite since no database was named.')
+  const logs: string[] = []
+  on('ui.log', (_, e) => {
+    logs.push(e.text)
+    return { value: undefined }
+  })
+  on('model.complete', (_, e) => {
+    prompts.push(e.prompt)
+    const text = JSON.stringify({ decisions: [{ kind: 'choice', text: 'Picked SQLite', why: 'no database named' }], resolved: [] })
+    return { value: { isAnswered: true, text, model: 'claude-haiku', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, isSchemaApplied: true } }
+  })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  // The reader is not awaited by the turn's end: let its work settle.
+  await clock.advance(1)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  await ui.press({ key: 'tab-decisions' })
+  expect(logs.filter(l => /Decisions/.test(l))).toEqual([])
+  expect(prompts[0]).toMatch(/AGENT: I went with SQLite/)
+  expect(await ui.find({ type: 'Text', text: '1. Picked SQLite' })).toBeDefined()
+  await ui.unmount()
+})
+
+const COMPOSE = { model: 'claude-x', promptModel: 'claude-x', surfaces: [], tools: [], outputStyle: null, traits: [] } as const
+
+test('with decisions off there is no tool, no prompt line, no tab and no reader', { options: { decisions: false, decisionsReader: true } }, async ($, on) => {
+  const models: string[] = []
+  tools.length = 0
+  const clock = engine(on, [], [], 'I went with SQLite since no database was named.')
+  on('prompt.compose', () => ({ sections: [] }))
+  on('model.complete', (_, e) => {
+    models.push(e.prompt)
+    return { value: { isAnswered: true, text: '{"decisions":[],"resolved":[]}', model: 'claude-haiku', usage: { input_tokens: 1, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, isSchemaApplied: true } }
+  })
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  await $.turn.complete({ answer: '', durationMs: 1, isAborted: false, turnId: 't1', reason: 'answer' })
+  await clock.advance(1)
+  expect(tools).toEqual([])
+  expect((await $.prompt.compose(COMPOSE)).sections.map(s => s.id)).not.toContain('contexture-ui:decisions')
+  expect(models).toEqual([])
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await ui.find({ key: 'tab-decisions' })).toBeUndefined()
+  expect(await ui.find({ key: 'tab-plan' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('with decisions on (the default) the tool and the prompt line are added', async ($, on) => {
+  tools.length = 0
+  engine(on, [], [])
+  on('prompt.compose', () => ({ sections: [] }))
+  await $.session.start({ cwd: ROOT, surface: 'desktop', isInteractive: true })
+  expect(tools).toEqual(['record_decision'])
+  expect((await $.prompt.compose(COMPOSE)).sections.map(s => s.id)).toContain('contexture-ui:decisions')
 })

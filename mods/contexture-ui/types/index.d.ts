@@ -44,7 +44,10 @@ export type TreeRow = {
   isBranch?: true
 }
 export type NowState = { kind: 'you' | 'tool' | 'agent' | 'claude'; what: string; since: number }
-export type WorkTab = 'files' | 'changes' | 'problems' | 'plan' | 'agents' | 'rules'
+export type WorkTab = 'files' | 'changes' | 'problems' | 'plan' | 'agents' | 'rules' | 'decisions'
+// needs: only the person can decide it; the rest the agent decided on its own.
+export type DecisionKind = 'needs' | 'off-plan' | 'review' | 'choice'
+export type Decision = { id: number; kind: DecisionKind; text: string; why?: string; at: number; isResolved?: boolean }
 export type RuleTier = 'shipped' | 'company' | 'user' | 'project'
 // One rule as hooks/lib/rules-cli.js lists it: the winning tier, every tier
 // that has the key, and the manifests that turn it off.
@@ -135,6 +138,7 @@ declare module 'claude-code' {
       tourStop: Shaped<number | null>
       hasMapPage: Shaped<boolean>
       skillSet: Shaped<SkillSetState>
+      decisions: Shaped<Decision[]>
     }
   }
 }

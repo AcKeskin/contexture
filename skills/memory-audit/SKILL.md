@@ -1,6 +1,7 @@
 ---
 name: memory-audit
 description: Audit the project's memory tree for integrity drift + bloat — orphans, duplicates, broken relations, stale references, schema gaps, uncompressed bodies. Ten dimensions, propose-confirm-commit per finding, read-only by default. Use when the user types /memory-audit. Mode A only — never auto-fires.
+disable-model-invocation: true
 ---
 
 # memory-audit
@@ -30,7 +31,7 @@ Build the working set:
 
 - Glob `<memory-root>/**/*.md` — every memory file plus session-recaps.
 - Read `<memory-root>/MEMORY.md` — the index.
-- For each memory file: parse frontmatter (`name`, `description`, `type`, `kind`, `scope`, `relevance`, `relations`, `superseded_by`); capture the body's first paragraph for duplicate detection. Batch the Reads — independent files in one message, not one call per file.
+- For each memory file: parse frontmatter (`name`, `description`, `type`, `kind`, `as_of`, `scope`, `relevance`, `relations`, `superseded_by`); capture the body's first paragraph for duplicate detection. Batch the Reads — independent files in one message, not one call per file.
 - For session-recap files (under `sessions/<date>-<slug>.md`): parse filename and frontmatter only; bodies are not scanned for content checks.
 
 Build maps:
@@ -87,6 +88,7 @@ This is a heuristic — high false-positive rate is acceptable since the user ma
 Scan each memory file's body for:
 - Repo-relative paths that look like real file references (`contexture/skills/X/`, `another-repo/research/Y.md`, `~/.claude/something`). For each, check existence on disk. Missing → flag "reference to missing file" (suggest: update the reference, or remove if no longer relevant).
 - Git commit hashes (7-40 hex chars in a context that looks like a hash reference — preceded by "commit", "in `", "(`hash`)"). For each, run `git rev-parse --verify <hash>` against the relevant repo (memory body usually names the repo). If unresolvable, flag "stale commit reference."
+- Memories with `as_of:` in frontmatter: from the repo they describe, run `node as-of-check.mjs <memory-root>` (this folder; `--json` for data). Each memory it lists names files changed or deleted since its `as_of` commit → flag "named files changed since as_of" (suggest: read the changes, fix the body if it no longer holds, then set `as_of` to the current short HEAD). Memories whose `as_of` is not in this repo are listed as skipped.
 - Design-doc / slot numbers a memory cites by id — cross-reference against the project's planning docs; if renumbered or materially changed, flag "outdated reference."
 
 The git and design-doc checks require knowing which repo / project to query; use the memory's `scope` tags as hints. Skip checks where the repo can't be located rather than asserting failures. Note in the report: "git checks skipped — repo not located."

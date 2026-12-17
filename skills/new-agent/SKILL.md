@@ -1,6 +1,7 @@
 ---
 name: new-agent
 description: Scaffold a new Claude Code subagent under agents/ — interview-driven, forces the user to articulate job-to-be-done, pre-flight questions, anti-patterns, and a debugging workflow rather than a generic persona. Use when the user types /new-agent or asks to create / scaffold / add a subagent. Mode A only — never auto-fire.
+disable-model-invocation: true
 ---
 
 # new-agent

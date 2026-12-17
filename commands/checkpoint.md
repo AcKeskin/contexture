@@ -1,5 +1,6 @@
 ---
 description: Scope-dialed fit-and-intent checkpoint — "does this serve the point + cohere + what did I learn?" at diff / module / corpus zoom. Auto-detects scope (+ --scope override); diff scope composes /code-review + a fit-pass; batches findings and routes them.
+disable-model-invocation: true
 ---
 
 Run the `checkpoint` skill.

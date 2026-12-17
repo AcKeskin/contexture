@@ -4,19 +4,24 @@
 //   node docs-drift.mjs [--since <git date, default 14.days>] [--json]
 //
 // From the commits in the window it collects what was removed from non-Markdown
-// files: CLI flags (--name), exported names, and deleted or renamed files. A
-// token counts as gone only when no tracked non-Markdown file has it any more.
-// Then it lists every tracked Markdown line (not CHANGELOG) that still names a gone token,
-// with the commit that removed it (and the new path for a rename).
+// files: CLI flags (--name), exported names, env var names read by code, and
+// deleted or renamed files. A token counts as gone only when no tracked
+// non-Markdown file has it any more. Then it lists every tracked Markdown line
+// (not CHANGELOG), and every line of the project's memory notes, that still
+// names a gone token, with the commit that removed it (and the new path for a rename).
 // Exit codes: 0 done (hits or not), 1 not a git repo or bad input.
 
 import { execFileSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
-import { basename } from 'node:path';
+import { readdirSync, readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const FLAG = /(?<![\w-])--[a-z][a-z0-9]*(?:-[a-z0-9]+)+|(?<![\w-])--[a-z][a-z0-9]{3,}/g;
 const EXPORT = /\bexport\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|class)\s+([A-Za-z_$][\w$]{3,})|\bexports\.([A-Za-z_$][\w$]{3,})\s*=/g;
+// Env var reads: process.env.X / ['X'], os.environ['X'] / .get('X'), os.getenv, getenv,
+// env::var, Environment.GetEnvironmentVariable, PowerShell $env:X.
+const ENV = /\bprocess\.env(?:\.([A-Z][A-Z0-9_]{2,})\b|\[\s*['"`]([A-Z][A-Z0-9_]{2,})['"`]\s*\])|(?:\bos\.environ(?:\.get)?|\bos\.getenv|\bgetenv|\benv::var|\bEnvironment\.GetEnvironmentVariable)\s*[([]\s*['"]([A-Z][A-Z0-9_]{2,})['"]|\$env:([A-Z][A-Z0-9_]{2,})\b/g;
 // Flags every CLI has; a doc naming them is not drift.
 const COMMON_FLAGS = new Set(['--help', '--version', '--json', '--verbose', '--quiet', '--force', '--dry-run']);
 const MAX_TOKENS = 400;
@@ -27,10 +32,11 @@ const CODE = /\.(m?[jt]sx?|cjs|py|sh|bash|ps1|go|rs|rb|java|kt|cs|cpp|cc|c|h|hpp
 
 /**
  * Parse `git log -p --format=@@%h` output into removed tokens and file moves.
- * Pure. Returns { removed: Map<token, sha>, moves: [{ from, to, sha }] }.
+ * Pure. Returns { removed: Map<token, sha>, moves: [{ from, to, sha }], env: Set<token> }.
  */
 export function parseLog(log) {
   const removed = new Map();
+  const env = new Set();
   const moves = [];
   let sha = null;
   let file = null;
@@ -61,8 +67,13 @@ export function parseLog(log) {
       const name = m[1] ?? m[2];
       if (!removed.has(name)) removed.set(name, sha);
     }
+    for (const m of text.matchAll(ENV)) {
+      const name = m[1] ?? m[2] ?? m[3] ?? m[4];
+      env.add(name);
+      if (!removed.has(name)) removed.set(name, sha);
+    }
   }
-  return { removed, moves };
+  return { removed, moves, env };
 }
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -74,10 +85,11 @@ export const mentions = (line, token) => new RegExp(`(?<![\\w$-])${escape(token)
  * A bare file name counts only when no tracked file still has it (trackedNames),
  * so SKILL.md or a file moved under the same name never matches.
  */
-export function findHits(docLines, gone, moves, trackedNames = new Set()) {
+export function findHits(docLines, gone, moves, trackedNames = new Set(), env = new Set()) {
+  const kindOf = (t) => (t.startsWith('--') ? 'flag' : env.has(t) ? 'env' : 'export');
   const hits = [];
   for (const d of docLines) {
-    for (const [token, sha] of gone) if (mentions(d.text, token)) hits.push({ ...d, token, sha, kind: token.startsWith('--') ? 'flag' : 'export' });
+    for (const [token, sha] of gone) if (mentions(d.text, token)) hits.push({ ...d, token, sha, kind: kindOf(token) });
     for (const mv of moves) {
       const name = basename(mv.from);
       const byName = name.includes('.') && !trackedNames.has(name) && mentions(d.text, name);
@@ -87,6 +99,36 @@ export function findHits(docLines, gone, moves, trackedNames = new Set()) {
     }
   }
   return hits;
+}
+
+// ~/.claude/projects/<slug>/memory for a repo root: same case/separator-insensitive match as hooks/lib/memory-root.js.
+export function memoryDir(root, home = homedir()) {
+  const canon = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  const projects = join(home, '.claude', 'projects');
+  let slugs;
+  try { slugs = readdirSync(projects, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch { return null; }
+  const parts = String(root).split(/[\\/]+/).filter(Boolean);
+  for (let i = parts.length; i >= 1; i--) {
+    const tier = canon(parts.slice(0, i).join('/'));
+    const slug = slugs.find((s) => canon(s) === tier);
+    if (slug) return join(projects, slug, 'memory');
+  }
+  return null;
+}
+
+// Memory note lines ({ file: memory/<rel>, line, text }) holding any needle. Missing folder: none.
+export function memoryLines(dir, needles) {
+  if (!dir || !needles.length) return [];
+  let files;
+  try { files = readdirSync(dir, { recursive: true }).filter((f) => String(f).endsWith('.md')); } catch { return []; }
+  const out = [];
+  for (const f of files) {
+    const rel = String(f).split(/[\\/]/).join('/');
+    let lines;
+    try { lines = readFileSync(join(dir, rel), 'utf8').split(/\r?\n/); } catch { continue; }
+    lines.forEach((text, i) => { if (needles.some((n) => text.includes(n))) out.push({ file: `memory/${rel}`, line: i + 1, text }); });
+  }
+  return out;
 }
 
 function git(args, opts = {}) {
@@ -114,7 +156,7 @@ function main(args) {
   try { git(['rev-parse', '--is-inside-work-tree']); } catch { console.error('docs-drift: not a git repository'); process.exit(1); }
 
   const log = git(['log', `--since=${since}`, '-p', '-M', '--format=@@%h', '--no-color', '--', '.']);
-  const { removed, moves } = parseLog(log);
+  const { removed, moves, env } = parseLog(log);
   const tokens = [...removed.keys()].slice(0, MAX_TOKENS);
 
   // Still present in a tracked non-Markdown file means not gone.
@@ -135,7 +177,9 @@ function main(args) {
       return m && { file: m[1], line: Number(m[2]), text: m[3] };
     }).filter(Boolean)
     : [];
-  const hits = findHits(docLines, gone, live, trackedNames);
+  const root = git(['rev-parse', '--show-toplevel']).trim();
+  docLines.push(...memoryLines(memoryDir(root), needles));
+  const hits = findHits(docLines, gone, live, trackedNames, env);
 
   if (args.includes('--json')) { console.log(JSON.stringify({ since, hits }, null, 2)); return; }
   console.log(`docs-drift since ${since}: ${removed.size} removed tokens, ${gone.size} gone, ${live.length} files moved or deleted, ${hits.length} doc lines to check`);
