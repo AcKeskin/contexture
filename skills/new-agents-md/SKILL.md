@@ -65,12 +65,19 @@ projection for everyone else.
 ### Pass 1 — Distill (read the corpus, propose a draft)
 
 This pass runs **before any interview prompt**. It produces a non-empty draft `AGENTS.md` (and a
-draft global `AGENTS.md`) held in-conversation. Read order:
+draft global `AGENTS.md`) held in-conversation.
+
+**Which file gets what.** The project file holds only what is true of this repo. Test each line:
+would it still be true in a different repo? Then it is the user's rule, not the repo's, and it goes
+in the global file. User-level `CLAUDE.md`, always-tier, language and domain rules, user-scope
+landmines (such as "no AI attribution") and the Working discipline block are global-only, so a repo
+the user does not own gets none of them. Read order:
 
 1. **`CLAUDE.md` tree.** Read global `~/.claude/CLAUDE.md`, the project `<repo>/CLAUDE.md`, and
    every file they `@`-import. **Inline the import targets** as flat imperative prose — the
    generic reader cannot follow `@claude-md/...`, so the *content* goes in, not the reference.
-   These become the Core-principles / conventions section.
+   Global `CLAUDE.md` content goes in the global draft; project `CLAUDE.md` content goes in the
+   project draft.
 2. **Architectural rules — resolved form.** Load rules via `skills/discover/SKILL.md`, so the
    tier overlay is already applied: user/company/project overrides + patches in, disables
    dropped, `<!-- id: -->` anchors stripped. **Never read the raw shipped tree** — a rule the user
@@ -170,7 +177,7 @@ a second source drifting beside it.
 
 ### Compose
 
-Assemble each `AGENTS.md` in this order (lead-with-prohibitions):
+Assemble the project `AGENTS.md` in this order (lead-with-prohibitions):
 
 ```markdown
 # AGENTS.md
@@ -187,7 +194,8 @@ Assemble each `AGENTS.md` in this order (lead-with-prohibitions):
 <one-paragraph orientation + directory-purpose map + path-alias / import conventions>
 
 ## Conventions
-<flattened always-tier + detected-language (+ confirmed-domain) rules, as imperative prose>
+<this repo's own conventions: project CLAUDE.md, project-tier rules, and what the repo's configs and
+code enforce (lint rules, test idiom, naming). Never the user's always/language/domain tiers.>
 
 ## Domain Language
 <present ONLY when a project-tier glossary (`.claude/rules/glossary.md`) exists:
@@ -196,32 +204,11 @@ shares the domain's vocabulary. Omit the whole section when there is no glossary
 terms + definitions; drop the per-term code-symbol map (an AGENTS.md reader wants the meaning,
 not the Claude-internal symbol link).>
 
-## Working discipline
-<fixed cross-tool behavioral patterns — see below. Project verbatim; these are vendor-neutral
-and apply to any agent reading this file. Not interviewed, not corpus-derived.>
-
 ## Infrastructure
 <non-code infra hints, if any>
 ```
 
-The **Working discipline** section is a fixed block — it projects durable, vendor-neutral
-prompting patterns into a form a generic agent can act on. Insert verbatim:
-
-```markdown
-- Run one tool/command at a time and read its actual result before the next. Do not chain
-  actions on an assumed outcome — a wrong assumption compounds across chained steps faster
-  than it surfaces.
-- Attempt-vs-ask by ambiguity depth: if the request has one dominant reading, make a good-faith
-  attempt and state the assumption you made; if there are two or more reasonable readings, or
-  you'd be inventing requirements, ask before acting.
-- Separate gathering information from changing things. For non-trivial work, plan first and get
-  the plan confirmed before mutating files.
-- Comments and docs state the non-obvious why, in one sentence — if a comment restates the code,
-  delete it. Commit messages are the same: signal only, no restating the diff.
-```
-
-This is the only fixed-content section. Everything else in the file is corpus-projected or
-interviewed; this block is constant because the patterns are tool-agnostic by construction.
+Assemble the global `AGENTS.md` and its fixed **Working discipline** block (global file only, verbatim) from [template.md](template.md#global-agentsmd).
 
 **Output contract — verifiable, this is the DC1 gate:**
 - **No `@`-imports** anywhere (import targets are inlined).
@@ -230,8 +217,9 @@ interviewed; this block is constant because the patterns are tool-agnostic by co
   encodes.
 - Everything is **flat imperative prose** a stateless agent can act on in one read.
 - The **"Never do this" block is first**.
-- The **"Working discipline" block** is present and verbatim (the fixed cross-tool patterns) — it
-  is the one section that does not vary by repo.
+- The **"Working discipline" block** is in the global file, verbatim, and never in the project file.
+- **The project file passes the other-repo test**: no line in it would be just as true in another
+  repo. Move any that fail to the global file.
 
 ### Preview & write
 
@@ -252,7 +240,7 @@ Proceed? (y/N — or name a section to revise)
 ```
 
 On a section name → revise that section, re-preview. On `n` → ask which section. On `y` → write.
-Before the prompt, offer `walk` once: one [`cold-reader`](../../agents/cold-reader.md) agent with lens `walk` reads the draft (text and repo root only) and reports where a fresh agent would get lost. Show its task lines and findings beside the preview; it never edits the draft.
+Before the prompt, always run `walk`, also when nobody can answer: one [`cold-reader`](../../agents/cold-reader.md) agent with lens `walk` reads the draft (text and repo root only) and reports where a fresh agent would get lost. It only reports and never edits. Check each finding against the repo, fix the draft for the ones that hold, and show the findings beside the preview.
 
 ### Write & pointer
 
@@ -266,7 +254,8 @@ Before the prompt, offer `walk` once: one [`cold-reader`](../../agents/cold-read
    instructions). Skipping the global file for now; project AGENTS.md was written.
    ```
 
-   Never hardcode a drive letter, username, or `~/.config` literal in this skill body
+   The global-only content is then not written anywhere. Never fold it into the project file
+   instead. Never hardcode a drive letter, username, or `~/.config` literal in this skill body
    (`universal/no-hardcoded-machine-paths.md`).
 3. **Pointer line** → add ONE line to the project `<repo>/CLAUDE.md` (a signpost, **not** an
    `@import` stub):

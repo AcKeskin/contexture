@@ -58,7 +58,10 @@ Read at step 10, before writing the plan.
    ## Notes
    - Architectural rules loaded: <names only>
    - Open risks: <list, or "none">
+   - Not in scope: <one line naming extras considered and left out, or "none">
    ```
+
+   **No padded follow-ups.** Zero follow-ups is a fine plan. An optional extra that doesn't change the spec's contract (a dashboard, more hardening, polish) goes on the one "Not in scope" line: no step, no question per extra. A real gap in the contract (undefined behaviour for a case the spec names) is a question at the gate, not a follow-up. From garrytan/gstack #5676 (read 2026-12-20).
 
 ## Plans INDEX (step 12)
 

@@ -7,7 +7,7 @@
 <style>
 /* Layout: header band with project, search and breadcrumb; the folder graph on the left, details of the picked node on the right (stacked on phones) */
 :root{
-  --bg:#F4F6F8;--surface:#FFFFFF;--sunk:#E9EDF1;--ink:#16202B;--text:#36424F;--muted:#6B7785;--rule:#D9DFE5;
+  --bg:#F4F6F8;--surface:#FFFFFF;--sunk:#E9EDF1;--ink:#16202B;--text:#36424F;--muted:#616C7A;--rule:#D9DFE5;
   --band:#1B2733;--on-band:#FFFFFF;--on-band-muted:#A9B6C3;
   --accent:#0E6E74;--accent-soft:#E3F2F2;--edge:#8A97A4;--back:#B4540A;--hl:#0E6E74;
   --add:#E3F3E8;--add-ink:#1E7A46;--del:#FBE8E6;--del-ink:#B3261E;--chg:#C2610C;
@@ -68,7 +68,7 @@ figure{margin:0}
 .node.file .bar{fill:var(--edge)}
 .node.more rect{fill:transparent;stroke-dasharray:4 3}
 .node .nm{fill:var(--ink);font:600 13px var(--f-body)}
-.node .mt{fill:var(--muted);font:11px var(--f-body)}
+.node .mt{fill:var(--muted);font:12px var(--f-body)}
 .node:hover rect,.node.sel rect{stroke:var(--hl);stroke-width:2}
 .node.sel rect{fill:var(--accent-soft)}
 .edge{fill:none;stroke:var(--edge);opacity:.75}
@@ -77,12 +77,12 @@ figure{margin:0}
 .edge.hl{stroke:var(--hl);opacity:1}
 svg.focus .edge:not(.hl){opacity:.15}
 svg.focus .node:not(.near) {opacity:.45}
-.elab{display:none;fill:var(--ink);font:11px var(--f-body);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
+.elab{display:none;fill:var(--ink);font:12px var(--f-body);paint-order:stroke;stroke:var(--surface);stroke-width:4px;stroke-linejoin:round}
 .elab.show{display:inline}
 .views{margin-left:auto;display:inline-flex;gap:4px}
 .chip{font:600 12px var(--f-body);border:1px solid var(--rule);background:var(--surface);color:var(--text);border-radius:999px;padding:3px 10px;cursor:pointer}
 .chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
-.sect{fill:var(--muted);font:600 11px var(--f-body);letter-spacing:.08em;text-transform:uppercase}
+.sect{fill:var(--muted);font:600 13px var(--f-body)}
 
 /* panel */
 .panel{position:sticky;top:64px;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;max-height:calc(100vh - 80px);overflow:auto}
@@ -90,26 +90,26 @@ svg.focus .node:not(.near) {opacity:.45}
 .panel h2{font-size:17px;color:var(--ink);margin:0 0 2px;overflow-wrap:anywhere}
 .panel .sub{font-size:13px;color:var(--muted);margin:0 0 8px}
 .panel p{margin:0 0 10px}
-.panel h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:14px 0 4px}
+.panel h3{font-size:14px;font-weight:600;color:var(--ink);margin:14px 0 4px}
 .panel ul{list-style:none;margin:0;padding:0}
 .panel li{padding:2px 0;font-size:14px}
 .panel li .p{display:block;font-size:12px;color:var(--muted)}
 .lnk{all:unset;cursor:pointer;color:var(--accent);font:13px var(--f-mono);overflow-wrap:anywhere}
 .lnk:hover{text-decoration:underline}
 .sym{font:13px var(--f-mono);color:var(--ink)}
-.sym .k{color:var(--muted);font-size:11px;margin-right:6px}
+.sym .k{color:var(--muted);font-size:12px;margin-right:6px}
 .sym.child{padding-left:16px}
 .sym.flash{background:var(--accent-soft)}
-.sym a{font-size:11px;margin-left:6px}
+.sym a{font-size:12px;margin-left:6px}
 .sig{color:var(--muted)}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0 10px}
 .btn{border:1px solid var(--rule);background:var(--sunk);color:var(--ink);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:13px;text-decoration:none}
 .btn:hover{border-color:var(--accent)}
-.tag{font-size:11px;padding:1px 6px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.tag{font-size:12px;padding:1px 6px;border-radius:999px;background:var(--sunk);color:var(--muted)}
 .tourbtn{border:1px solid var(--on-band-muted);background:transparent;color:var(--on-band);border-radius:6px;padding:6px 12px;cursor:pointer;font-weight:600}
 .tourbtn:hover{border-color:var(--on-band)}
 .tour{border:1px solid var(--accent);background:var(--accent-soft);border-radius:8px;padding:10px 12px;margin:0 0 12px}
-.tour .k{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.tour .k{font-size:14px;font-weight:600;color:var(--accent)}
 .tour b{display:block;color:var(--ink);margin:2px 0 4px}
 .tour p{margin:0 0 8px}
 .tour ol{margin:6px 0 0;padding-left:20px}
@@ -121,7 +121,7 @@ svg.focus .node:not(.near) {opacity:.45}
 .sym-n[aria-expanded="true"]{color:var(--accent)}
 .tag.chg{background:var(--chg);color:var(--surface)}
 .node .dot{fill:var(--chg)}
-.note{font-size:13px;color:var(--muted);border-left:3px solid var(--chg);padding-left:8px}
+.note{font-size:13px;color:var(--muted);background:var(--sunk);border-radius:6px;padding:6px 8px}
 .codebox{margin:6px 0 12px;font-family:var(--f-body)}
 .codebox .ch{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:4px}
 .codebox .ch b{color:var(--ink);font:600 12px var(--f-mono);margin-right:auto;overflow-wrap:anywhere}
@@ -135,9 +135,9 @@ svg.focus .node:not(.near) {opacity:.45}
 .code .del{background:var(--del)}
 .code .del .n{color:var(--del-ink);font-weight:700}
 .code .del .t{color:var(--del-ink)}
-.code .gap{padding:0 8px;color:var(--muted);border-block:1px dashed var(--rule);font-size:11px}
+.code .gap{padding:0 8px;color:var(--muted);border-block:1px dashed var(--rule);font-size:12px}
 .code .cut{display:block;width:100%;border:0;border-top:1px solid var(--rule);background:var(--surface);color:var(--accent);padding:4px;cursor:pointer;font:12px var(--f-body)}
-.codebox.big{position:fixed;inset:5vh 4vw;z-index:30;margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.codebox.big{position:fixed;inset:5vh 4vw;z-index:30;margin:0;background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;box-shadow:0 8px 24px rgba(0,0,0,.18)}
 .codebox.big .code{max-height:none;flex:1;font-size:13px}
 .chgbtn{border-color:var(--chg)}
 body.codebig .panel{z-index:40}
@@ -316,6 +316,7 @@ function render(){
   if(reset&&g.classList.contains("zm-on"))reset.click();
   g.textContent="";
   let nodes=kidsOf(level);
+  if(!nodes.length){g.append(el("p",{class:"hint",text:F&&Object.keys(F).length?"Nothing to show in this folder.":"The codemap lists no files. Run /update-codemap in the project, then open this page again."}));return;}
   const edges=levelEdges(level);
   let more=null;
   if(nodes.length>CAP){
@@ -367,7 +368,7 @@ function render(){
     gEl.append(sv("rect",{width:W,height:H,rx:"6"}));
     if(n.type!=="more"){const bar=sv("rect",{class:"bar",width:"4",height:H-12,x:"5",y:"6",rx:"2"});const c=compOf(n);if(c&&LAYER[c.layer])bar.style.fill=LAYER[c.layer];gEl.append(bar);}
     const nm=sv("text",{class:"nm",x:"16",y:"21"});nm.textContent=clip(n.name+(n.type==="folder"&&!n.comp?"/":""),22);gEl.append(nm);
-    const mt=sv("text",{class:"mt",x:"16",y:"38"});mt.textContent=clip(metaLine(n),30);gEl.append(mt);
+    const mt=sv("text",{class:"mt",x:"16",y:"38"});mt.textContent=clip(metaLine(n),26);gEl.append(mt);
     if(CH.size&&(isFile?CH.has(n.path):n.all&&[...CH].some((r)=>n.all.has(r))))gEl.append(sv("circle",{class:"dot",cx:W-10,cy:10,r:4}));
     const tt=sv("title");tt.textContent=label(n);gEl.append(tt);
     gEl.addEventListener("click",()=>select(n));

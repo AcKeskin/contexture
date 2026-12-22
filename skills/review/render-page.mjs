@@ -114,16 +114,16 @@ function render(d, { artifact = false } = {}) {
   const angles = [...new Set(findings.flatMap((f) => (f.angles?.length ? f.angles : [f.category]).filter(Boolean)))];
   const pages = [];
 
-  // Overview: metrics and the picture first; detail lives on the other tabs.
+  // Overview: what needs a call first, then size and the picture; detail lives on the other tabs.
   const count = (s, a) => findings.filter((f) => f.severity === s && (!a || (f.angles?.length ? f.angles : [f.category]).includes(a))).length;
-  const matrix = findings.length && angles.length ? `<h3>Findings by angle</h3><div class="tw"><table><thead><tr><th>Angle</th>${SEVS.map((s) => `<th class="num">${s}</th>`).join('')}</tr></thead><tbody>${angles.map((a) => `<tr><td>${esc(a)}</td>${SEVS.map((s) => `<td class="num">${count(s, a)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
+  const matrix = findings.length && angles.length ? `<h3>Findings by angle</h3><div class="tw"><table><thead><tr><th>Angle</th>${SEVS.map((s) => `<th class="num">${s[0].toUpperCase() + s.slice(1)}</th>`).join('')}</tr></thead><tbody>${angles.map((a) => `<tr><td>${esc(a)}</td>${SEVS.map((s) => `<td class="num">${count(s, a)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : '';
   const urgent = findings.filter((f) => f.severity === 'critical' || f.severity === 'high');
   const calls = urgent.length || tensions.length ? `<h3>Needs your call</h3><ul>${urgent.map((f) => `<li><a href="#${esc(f.id)}">${esc(f.id)}</a> ${inline(f.impact || f.title)}</li>`).join('')}${tensions.map((t) => `<li><a href="#${esc(t.id)}">${esc(t.id)}</a> trade-off: ${esc(t.sides?.map((s) => s.angle).join(' vs '))} at ${esc(loc(t))}</li>`).join('')}</ul>` : '';
   const structure = sections.find((s) => s.id === 'structure');
   pages.push(['overview', 'Overview', `
   <p class="lede">${inline(d.pack?.summary || run.scope || '')}</p>
-  ${d.metrics?.length ? `<div class="tiles">${d.metrics.map((m) => `<div class="tile"><span class="k">${esc(m.label)}</span><span class="v">${esc(m.value)}</span>${m.note ? `<span class="n">${inline(m.note)}</span>` : ''}${m.source ? `<span class="s">from ${esc(m.source)}</span>` : ''}</div>`).join('')}</div>` : ''}
   ${calls}
+  ${d.metrics?.length ? `<h3>Size of the change</h3><div class="tw"><table><tbody>${d.metrics.map((m) => `<tr><th scope="row">${esc(m.label)}</th><td class="v">${esc(m.value)}</td><td>${m.note ? inline(m.note) : ''}${m.source ? `<span class="s">from ${esc(m.source)}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
   ${structure?.mermaid?.length && !d.architecture?.mermaid ? `<h3>Where the change sits</h3>${mermaid(structure.mermaid.slice(0, 1))}` : ''}
   ${architecture(d.architecture)}
   ${matrix}`]);

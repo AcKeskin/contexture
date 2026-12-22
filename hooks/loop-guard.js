@@ -100,7 +100,9 @@ function redirect(w) {
   return (
     `Loop check (automated): this turn made ${total} edits across ${edits.length} file(s), most to \`${busiest}\`, ` +
     `and ${w.failures} calls failed, ${w.repeats} of them the same failure as before. This looks like a loop. ` +
-    'Do not stop. Step back and try a different hypothesis: re-read what the failing check expects, ' +
+    'Do not stop. Step back and first name which of four failed: the code, the test or check itself, ' +
+    'an assumption you made, or evidence that is missing or cut off (truncated output, an unread log). ' +
+    'Then try a different hypothesis: re-read what the failing check expects, ' +
     'consider a different file or cause than the ones you have been editing, and test the new idea before editing again.'
   );
 }

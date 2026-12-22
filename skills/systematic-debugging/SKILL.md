@@ -174,6 +174,7 @@ Finish each phase before the next: a fix without a known root cause is a guess.
    - Automated test if possible
    - One-off test script if no framework
    - Have it before fixing
+   - Proving it fails by reverting or breaking code? Check `git diff` shows the edit before you trust the red
    - Use the `test-driven-development` skill for writing proper failing tests
 
 2. **Implement Single Fix**
@@ -189,6 +190,7 @@ Finish each phase before the next: a fix without a known root cause is a guess.
 
 4. **If Fix Doesn't Work**
    - STOP
+   - Name which of four failed before the next try: **the code**, **the test or check itself** (wrong expectation, flaky harness), **your assumption**, or **missing or truncated evidence** (cut-off output, a log you didn't read). Rerunning the same command unchanged is not a step. Never weaken the check to get green.
    - Count: How many fixes have you tried?
    - If < 3: Return to Phase 1, re-analyze with new information
    - **If ≥ 3: STOP and question the architecture (step 5 below)**

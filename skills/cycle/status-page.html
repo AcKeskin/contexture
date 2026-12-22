@@ -6,13 +6,13 @@
 <title>Cycle status</title>
 <style>
   :root {
-    --bg: #f6f5f2; --panel: #ffffff; --fg: #1c1b19; --muted: #6d6a64; --faint: #9a968e; --line: #e4e1da; --track: #ecebe6;
+    --bg: #f6f5f2; --panel: #ffffff; --fg: #1c1b19; --muted: #6d6a64; --faint: #6e6a63; --line: #e4e1da; --track: #ecebe6;
     --accent: #3b6fd8; --ok: #2e7d4f; --ok-bg: #e5f3ea; --warn: #9a5b00; --warn-bg: #fbefdc; --bad: #b3261e; --bad-bg: #fbe5e3;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141413; --panel: #1d1c1a; --fg: #ecebe7; --muted: #a4a097; --faint: #77736b; --line: #2f2e2b; --track: #2a2926;
+      --bg: #141413; --panel: #1d1c1a; --fg: #ecebe7; --muted: #a4a097; --faint: #938f86; --line: #2f2e2b; --track: #2a2926;
       --accent: #7aa2f7; --ok: #6cc28f; --ok-bg: #1c3326; --warn: #e3a54d; --warn-bg: #3a2c16; --bad: #f08a80; --bad-bg: #3d1f1c;
     }
   }
@@ -36,7 +36,7 @@
   .prstate.merged { color: var(--ok); } .prstate.closed { color: var(--faint); } .prstate.fail { color: var(--bad); }
   a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
   .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
-  .label { font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; }
+  .label { font-size: 14px; font-weight: 600; color: var(--fg); margin: 0 0 10px; }
   .muted { color: var(--muted); } .faint { color: var(--faint); }
   .mono { font-family: var(--mono); font-size: 12.5px; }
 
@@ -77,7 +77,7 @@
   ul.items { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   ul.items li { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
   ul.items li > div { min-width: 0; overflow-wrap: anywhere; }
-  .tag { flex: none; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 6px; border-radius: 4px; background: var(--track); color: var(--muted); }
+  .tag { flex: none; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 4px; background: var(--track); color: var(--muted); }
   .tag.block, .tag.parked { background: var(--bad-bg); color: var(--bad); } .tag.pr { background: var(--ok-bg); color: var(--ok); }
   .path { display: block; font-family: var(--mono); font-size: 12px; color: var(--faint); }
   details > summary { cursor: pointer; color: var(--muted); font-size: 13px; }

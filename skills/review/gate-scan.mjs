@@ -68,6 +68,10 @@ const AGENT_ADDED = [
   // Which model or provider runs, and so who bills.
   ['agent-model-pin', /\b(ANTHROPIC_(BASE_URL|MODEL|SMALL_FAST_MODEL|DEFAULT_\w*MODEL|CUSTOM_HEADERS)|CLAUDE_CODE_(USE_BEDROCK|USE_VERTEX|SUBAGENT_MODEL)|OPENAI_(BASE_URL|API_BASE|MODEL))\b|"(model|apiKeyHelper)"\s*:|^\s*model:\s*\S|--model[\s=]+\S/],
 ];
+// A product line that handles failure: catch/except/rescue, a retry or backoff, a fallback, recover().
+// From garrytan/gstack #5667 (read 2026-12-20): removing a recovery path needs proof, like removing a test.
+const RECOVERY_LINE = /\bcatch\b|\bexcept\b[^\n]*:\s*$|\brescue\b|\bretr(y|ies|ied)\b|\bbackoff\b|\bfallback\b|\brecover\s*\(/i;
+const isRecovery = (l) => RECOVERY_LINE.test(l.text) && !/^\s*(\/\/|\/?\*|#)/.test(l.text);
 // Vertical padding: this many blank added lines before text hides it below the fold.
 const BLANK_RUN = 30;
 // Compiled Python shipped with a skill, plugin, hook or MCP server: code nobody can read in review.
@@ -173,6 +177,9 @@ export function scan(text) {
     // Asserts are counted per file, so one moved between hunks is not removed.
     const assertsGone = [];
     let assertsAdded = 0;
+    // Counted per file like asserts, so a handler moved between hunks is not removed.
+    const recoveryGone = [];
+    let recoveryAdded = 0;
     for (const h of f.hunks) {
       for (const l of h.add) {
         for (const [t, re, where] of ADDED) {
@@ -188,6 +195,10 @@ export function scan(text) {
         // Asserts in a hunk that dropped its test go with that test.
         if (!removed.length) assertsGone.push(...h.del.filter(isAssert));
         assertsAdded += h.add.filter(isAssert).length;
+      }
+      if (kind === 'product') {
+        recoveryGone.push(...h.del.filter(isRecovery));
+        recoveryAdded += h.add.filter(isRecovery).length;
       }
       if (gatePath || kind === 'product') {
         // A numeric gate moved in the loosening direction, or an exact assertion became a bound.
@@ -211,6 +222,8 @@ export function scan(text) {
     }
     // Fewer asserts than before in a file that kept its tests: the check got thinner.
     if (assertsGone.length > assertsAdded) tag('assert-removed', assertsGone[0]);
+    // Fewer failure handlers than before: a retry, fallback or catch went away.
+    if (kind === 'product' && !f.deleted && recoveryGone.length > recoveryAdded) tag('recovery-removed', recoveryGone[0]);
   }
   return { tags, listed, generated, agent };
 }

@@ -26,6 +26,80 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-22 — cycle sets an effort level per stage (small slices low, medium ones medium), passed as --effort; new ui-craft motion rules with a reduced-motion check; plugin pages pass text contrast, use a 12px floor and drop slop tells; review: Critical/High findings need a harm statement, gate-scan tags a removed recovery path; plans keep one Not in scope line; pr-author and close-out only count test results from the current commit; debugging names which of four checks failed before retrying, TDD and debugging check git diff before trusting a forced red; dispatch never uses the fork agent type; evals list evidence per part (evidence-check.js); build-plugin prints always-on token cost; statusline reads the real context window size; new-agents-md keeps user rules in the global file and always runs the cold-reader walk; contexture-career: deeper interview prep with technical rounds, search plan and LinkedIn check.
+
+_9 added, 48 changed, 0 removed._
+
+### Architectural rules
+- added `architectural-rules/ui-craft/motion.md`
+- changed `architectural-rules/ui-craft/craft-floor.md`
+- changed `architectural-rules/ui-craft/direction.md`
+- changed `architectural-rules/ui-craft/refuse-defaults.md`
+
+### Cross-tool instructions
+- changed `.github/instructions/ui-craft.instructions.md`
+
+### Docs
+- changed `docs/reference.md`
+- changed `docs/statusline.md`
+
+### Hooks
+- changed `hooks/loop-guard.js`
+- changed `hooks/statusline.js`
+- changed `hooks/tests/statusline.test.js`
+
+### Other
+- added `evals/evidence.json`
+- added `plugins/contexture-career/skills/interview-prep-generator/references/search-plan.md`
+- added `plugins/contexture-career/skills/interview-prep-generator/references/technical-rounds.md`
+- added `plugins/contexture-career/skills/resume-tailoring/references/linkedin.md`
+- added `scripts/evidence-check.js`
+- added `scripts/evidence-check.test.js`
+- added `scripts/lib/plugin-details.js`
+- added `scripts/plugin-details.test.js`
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `cursor/rules/ui-craft.mdc`
+- changed `evals/README.md`
+- changed `plugins/contexture-career/README.md`
+- changed `plugins/contexture-career/skills/interview-prep-generator/SKILL.md`
+- changed `plugins/contexture-career/skills/interview-prep-generator/references/star-bank.md`
+- changed `plugins/contexture-career/skills/resume-tailoring/SKILL.md`
+- changed `plugins/contexture-career/skills/salary-negotiation-prep/SKILL.md`
+- changed `scripts/build-plugin.js`
+
+### Skills
+- changed `skills/close-out/SKILL.md`
+- changed `skills/cycle/config-defaults.md`
+- changed `skills/cycle/cycle-loop.mjs`
+- changed `skills/cycle/status-page.html`
+- changed `skills/cycle/test/cycle-loop.test.mjs`
+- changed `skills/cycle/test/fixtures/stub-claude.mjs`
+- changed `skills/design-proposal/assets/page-shell.html`
+- changed `skills/dispatch/SKILL.md`
+- changed `skills/draft-plan/assets/feedback-page.html`
+- changed `skills/draft-plan/templates.md`
+- changed `skills/new-agents-md/SKILL.md`
+- changed `skills/new-agents-md/reference.md`
+- changed `skills/new-agents-md/template.md`
+- changed `skills/pr-author/SKILL.md`
+- changed `skills/review/SKILL.md`
+- changed `skills/review/angles.md`
+- changed `skills/review/assets/review-page.html`
+- changed `skills/review/findings-schema.md`
+- changed `skills/review/gate-scan.mjs`
+- changed `skills/review/gate-scan.test.mjs`
+- changed `skills/review/gates.md`
+- changed `skills/review/render-page.mjs`
+- changed `skills/review/verify.md`
+- changed `skills/systematic-debugging/SKILL.md`
+- changed `skills/test-driven-development/SKILL.md`
+- changed `skills/visual/slop.mjs`
+- changed `skills/visual/test/slop.test.mjs`
+- changed `skills/visualise-codemap/assets/map-page.html`
+- changed `skills/write/assets/write-page.html`
+
 ## 2026-12-17 — Skills hub lists 19 less-used skills through one index; review: finding-check.mjs checks each finding's quote at its file:line, merge-cover.mjs checks no agent finding is lost, gate-scan has default risk paths, five real-bug calibration cases; new hooks: output-trim shortens long Bash output, reread-stub replaces unchanged re-reads, search-root guard, opt-in session title, outgoing text check for commit messages and gh bodies, command-triggered lessons with a fail-fix-pass capture nudge, opt-in clone gate for agent config; contexture-ui Decisions tab with record_decision (can be turned off); project-memory search_transcripts tool; new /token-report; orchestrate Q0 goal check; memory as_of sha, memory-audit changed-files and recompress checks; docs-drift checks env var names; write-tests pairwise rows; interview questions where yes takes the recommended answer; rules lint-md --sort; codemap: outermost CMakeLists.txt marks a module.
 
 _81 added, 95 changed, 4 removed._

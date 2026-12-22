@@ -35,6 +35,7 @@ const DEFAULTS = {
   slice_effort: 'S,M', never_touch: '', github: 'none', base_branch: 'main', run_branch_prefix: 'feat/, fix/',
   max_usage_5h: 70, max_usage_7d: 50,
   models_audit: 'opus', models_work: 'auto', models_S: 'sonnet', models_M: 'sonnet', models_L: 'opus', models_critic: 'opus', models_review: 'opus',
+  reasoning_audit: '', reasoning_work: 'auto', reasoning_S: 'low', reasoning_M: 'medium', reasoning_L: '', reasoning_critic: '', reasoning_review: '',
   merge: 'off', merge_label: 'cycle-merge', merge_method: 'squash', merge_needs_critic: 'yes', merge_ci_wait_min: 30,
   port: 7777, notify_channels: 'toast', notify_events: 'parked,pr,stopped',
 };
@@ -55,18 +56,20 @@ function writeJson(file, value) {
 
 const list = (v) => String(v || '').split(',').map((s) => s.trim()).filter(Boolean);
 
-/** config.md frontmatter over the defaults, with notify.* and models.* flattened. */
+/** config.md frontmatter over the defaults, with notify.*, models.* and reasoning.* flattened. */
 export function readConfig(repo) {
   const file = join(cycleDir(repo), 'config.md');
   const fm = existsSync(file) ? readFrontmatter(readFileSync(file, 'utf8')) : {};
   const notify = typeof fm.notify === 'object' ? fm.notify : {};
   const models = typeof fm.models === 'object' ? fm.models : {};
+  const reasoning = typeof fm.reasoning === 'object' ? fm.reasoning : {};
   const cfg = { ...DEFAULTS, ...fm };
   // An empty "key:" line reads as an empty map; for scalar settings it means "no value".
   for (const k of Object.keys(DEFAULTS)) if (typeof cfg[k] === 'object') cfg[k] = '';
   if (notify.channels) cfg.notify_channels = notify.channels;
   if (notify.events) cfg.notify_events = notify.events;
   for (const [k, v] of Object.entries(models)) cfg[`models_${k}`] = v;
+  for (const [k, v] of Object.entries(reasoning)) cfg[`reasoning_${k}`] = typeof v === 'object' ? '' : v;
   for (const k of ['max_runs', 'max_hours', 'stage_budget_usd', 'total_budget_usd', 'max_open_prs', 'max_usage_5h', 'max_usage_7d', 'merge_ci_wait_min', 'port']) cfg[k] = Number(cfg[k]);
   return cfg;
 }
@@ -139,15 +142,25 @@ export function stageModel(cfg, stage, effort) {
   return cfg[`models_${String(effort || '').toUpperCase()}`] || '';
 }
 
+/** The `claude --effort` level for a stage, picked like stageModel from `reasoning.*`. '' = no flag (the CLI default). */
+export function stageReasoning(cfg, stage, effort) {
+  if (Number(stage) === 1) return cfg.reasoning_audit || '';
+  if (cfg.reasoning_work !== 'auto') return cfg.reasoning_work || '';
+  return cfg[`reasoning_${String(effort || '').toUpperCase()}`] || '';
+}
+
+/** A stage that failed because this CLI or model has no effort setting. */
+export const EFFORT_UNSUPPORTED = /unknown option ['"]?--effort|effort[^\n]{0,40}(not supported|unsupported)|does not support effort/i;
+
 /** The effort of the slice under `## Confirmed slice`, so a slice the user swapped in picks its own model. */
 export function confirmedEffort(auditText) {
   const id = auditText.split(/^## Confirmed slice\s*$/m)[1]?.match(/\b([A-Z]+\d+)\b/)?.[1];
   return readRanked(auditText).find((r) => r.id === id)?.effort || '';
 }
 
-function stageCommand(run, stage, cfg, model, prompt = `/cycle ${run} --stage ${stage} --budget-usd ${cfg.stage_budget_usd}`) {
+function stageCommand(run, stage, cfg, model, prompt = `/cycle ${run} --stage ${stage} --budget-usd ${cfg.stage_budget_usd}`, reasoning = '') {
   const args = ['-p', prompt, '--permission-mode', 'auto', '--output-format', 'stream-json', '--verbose',
-    '--max-budget-usd', String(cfg.stage_budget_usd), ...(model ? ['--model', model] : [])];
+    '--max-budget-usd', String(cfg.stage_budget_usd), ...(model ? ['--model', model] : []), ...(reasoning ? ['--effort', reasoning] : [])];
   const custom = process.env.CYCLE_CLAUDE;
   if (custom) {
     const [cmd, ...pre] = custom.split(' ');
@@ -167,14 +180,27 @@ export function readUsage(event) {
   return usage;
 }
 
-/** Runs one stage headless, writing its feed; resolves { cost, isError, capped, text, usage }. `prompt` overrides the stage prompt (the visual critic). */
-function runStage(repo, run, stage, cfg, model, beat, prompt) {
+/** Runs one stage headless, writing its feed; resolves { cost, isError, capped, text, usage }. `prompt` overrides the stage prompt (the visual critic).
+ * With a `reasoning` level the CLI or model doesn't accept, runs the stage once more without it. */
+async function runStage(repo, run, stage, cfg, model, beat, prompt, reasoning = '') {
+  const result = await runStageOnce(repo, run, stage, cfg, model, beat, prompt, reasoning);
+  // Only when the flag was refused before any work: a stage that did work and then failed is not run twice.
+  if (!reasoning || !result.isError || result.didWork || !EFFORT_UNSUPPORTED.test(result.text)) return result;
+  appendFileSync(join(runDir(repo, run), `stage-${stage}.log`), `# effort ${reasoning} not supported here, running again without it\n`);
+  const again = await runStageOnce(repo, run, stage, cfg, model, beat, prompt, '');
+  return { ...again, cost: again.cost + result.cost };
+}
+
+function runStageOnce(repo, run, stage, cfg, model, beat, prompt, reasoning) {
   const feed = join(runDir(repo, run), `stage-${stage}.log`);
-  appendFileSync(feed, `# stage ${stage}, started ${new Date().toISOString()}, model ${model || 'default'}\n`);
-  const { cmd, args, shell = false } = stageCommand(run, stage, cfg, model, prompt);
+  appendFileSync(feed, `# stage ${stage}, started ${new Date().toISOString()}, model ${model || 'default'}, effort ${reasoning || 'default'}\n`);
+  const { cmd, args, shell = false } = stageCommand(run, stage, cfg, model, prompt, reasoning);
   return new Promise((done) => {
     const child = spawn(cmd, args, { cwd: repo, shell, env: process.env });
     let buf = '';
+    let stderr = '';
+    let gotResult = false;
+    let didWork = false;
     let result = { cost: 0, isError: true, text: 'no result event' };
     let usage = {};
     const timer = setInterval(beat, heartbeatMs());
@@ -188,14 +214,20 @@ function runStage(repo, run, stage, cfg, model, beat, prompt) {
         const text = feedLine(event);
         if (text) appendFileSync(feed, `${text}\n`);
         if (event.type === 'rate_limit_event') usage = { ...usage, ...readUsage(event) };
-        if (event.type === 'result') result = { cost: Number(event.total_cost_usd || 0), isError: Boolean(event.is_error), capped: event.subtype === 'error_max_budget_usd', text: String(event.result || '') };
+        if (event.type === 'assistant') didWork = true;
+        if (event.type === 'result') {
+          gotResult = true;
+          result = { cost: Number(event.total_cost_usd || 0), isError: Boolean(event.is_error), capped: event.subtype === 'error_max_budget_usd', text: String(event.result || '') };
+        }
       }
     });
-    child.stderr.on('data', (chunk) => appendFileSync(feed, `! ${String(chunk).trim()}\n`));
+    child.stderr.on('data', (chunk) => { stderr += chunk; appendFileSync(feed, `! ${String(chunk).trim()}\n`); });
     child.on('close', (code) => {
       clearInterval(timer);
       if (code !== 0 && !result.isError) result = { ...result, isError: true, text: `exit ${code}` };
-      done({ ...result, usage });
+      // No result event (the CLI refused its arguments): keep what it printed, so the caller can tell why.
+      if (!gotResult && stderr) result = { ...result, text: stderr.slice(0, 300) };
+      done({ ...result, usage, didWork });
     });
   });
 }
@@ -682,7 +714,7 @@ async function reviewPr(repo, loop, cfg, save, { number, runId, sha }) {
   for (const f of ['review.json', 'comment.md']) rmSync(join(dir, f), { force: true });
   loop.current_stage = { run: label, stage: 'r', model: cfg.models_review, started: new Date().toISOString() };
   save();
-  const result = await runStage(repo, label, 'r', cfg, cfg.models_review, save, `/cycle review ${number} .claude/cycle/${label}`);
+  const result = await runStage(repo, label, 'r', cfg, cfg.models_review, save, `/cycle review ${number} .claude/cycle/${label}`, cfg.reasoning_review || '');
   delete loop.current_stage;
   account(loop, rec, result);
   if (AUTH_FAILED.test(result.text)) {
@@ -846,7 +878,7 @@ async function runCritic(repo, loop, runId, cfg, save) {
   rmSync(verdictsFile, { force: true });
   loop.current_stage = { run: runId, stage: '4v', model: cfg.models_critic, started: new Date().toISOString() };
   save();
-  const result = await runStage(repo, runId, '4v', cfg, cfg.models_critic, save, `/visual critic ${runId}`);
+  const result = await runStage(repo, runId, '4v', cfg, cfg.models_critic, save, `/visual critic ${runId}`, cfg.reasoning_critic || '');
   const { started } = loop.current_stage;
   delete loop.current_stage;
   account(loop, run, result);
@@ -966,10 +998,12 @@ export async function runLoop(repo) {
       const outcomeFile = join(runDir(repo, runId), `outcome-${stage}.json`);
       rmSync(outcomeFile, { force: true });
       const audit = join(runDir(repo, runId), 'audit.md');
-      const model = stageModel(cfg, stage, existsSync(audit) ? confirmedEffort(readFileSync(audit, 'utf8')) : '');
-      loop.current_stage = { run: runId, stage, model, started: new Date().toISOString() };
+      const size = existsSync(audit) ? confirmedEffort(readFileSync(audit, 'utf8')) : '';
+      const model = stageModel(cfg, stage, size);
+      const reasoning = stageReasoning(cfg, stage, size);
+      loop.current_stage = { run: runId, stage, model, reasoning, started: new Date().toISOString() };
       save(repo, loop);
-      const result = await runStage(repo, runId, stage, cfg, model, () => save(repo, loop));
+      const result = await runStage(repo, runId, stage, cfg, model, () => save(repo, loop), undefined, reasoning);
       unlinkOutsideLinks(repo, runId);
       const { started } = loop.current_stage;
       delete loop.current_stage;
@@ -987,7 +1021,7 @@ export async function runLoop(repo) {
       // A stage stopped by its spend cap parks as `budget`, not an error the loop would retry.
       const capped = result.capped && { outcome: 'budget', note: `stage hit its $${cfg.stage_budget_usd} cap`, at: new Date().toISOString() };
       const outcome = written && !result.isError ? written : capped || { outcome: 'error', note: result.text.slice(0, 200), at: new Date().toISOString() };
-      run.stages[stage] = { ...outcome, model, cost: result.cost, started };
+      run.stages[stage] = { ...outcome, model, reasoning, cost: result.cost, started };
       loop.errors_in_a_row = outcome.outcome === 'error' ? (loop.errors_in_a_row || 0) + 1 : 0;
       if (outcome.outcome === 'error') {
         delete run.stages[stage];

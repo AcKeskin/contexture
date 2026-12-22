@@ -35,7 +35,7 @@ Read when the step you are on points here, or when something fails.
 - **architectural-rules tree** — `universal/skill-auto-fire.md` (trigger in description) and
   `universal/no-hardcoded-machine-paths.md` (global path from config) both apply directly.
   The fixed **Working discipline** block re-projects the corpus's durable prompting patterns
-  into the emitted AGENTS.md so non-Claude agents inherit them.
+  into the global AGENTS.md so non-Claude agents inherit them; the project file never carries it.
 
 ## Anchors — house style
 

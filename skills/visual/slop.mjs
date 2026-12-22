@@ -2,8 +2,8 @@
 // slop-ok-file: this file holds the patterns it looks for.
 // Code check for UI tells: the ones in contract-defaults.json that show in source (gradient text,
 // purple-blue gradients, glow, glass, bounce, reflex fonts, emoji icons, buzzword copy, made-up
-// stats) plus the ui-craft rules a grep can see (focus outline removed, transition: all, clickable
-// div, placeholder as label, native alert/confirm, OK / click here / oops copy). Layout tells (card rows, centering, hierarchy) need eyes: the critic.
+// stats) plus the ui-craft rules a grep can see (focus outline removed, transition: all, animation with no
+// reduced-motion rule in the project, clickable div, placeholder as label, native alert/confirm, OK / click here / oops copy). Layout tells (card rows, centering, hierarchy) need eyes: the critic.
 // No contract needed; a contract's `tells_off` is respected. No dependencies.
 //
 // Usage: node slop.mjs <repo> [paths...] [--since <ref>] [--json]
@@ -31,6 +31,7 @@ const NOT_SHIPPED = /(^|\/)(__tests__|tests?|fixtures?|stories|e2e)\/|\.(test|sp
 export const RULES = {
   'ui-int-focus': 'Every interactive element has a visible :focus-visible style; never remove an outline without a replacement; no positive tabindex.',
   'ui-int-no-transition-all': 'No `transition: all`; animate named properties.',
+  'ui-motion-reduced': 'Animations need a `prefers-reduced-motion` rule somewhere in the project: drop movement, keep short fades.',
   'ui-int-real-controls': 'Buttons for actions, links for navigation; never a clickable div.',
   'ui-int-forms': 'Inputs have labels; a placeholder is not a label.',
   'ui-int-alerts': 'No native alert() or confirm(): they cannot name the action. Show information inline; a confirm names its action.',
@@ -98,6 +99,10 @@ const PLACEHOLDER = /\blorem ipsum\b|\bacme (corp|inc)\b|\bjohn doe\b|\bjane doe
 const VAGUE_COPY = />\s*(OK|Okay)\s*<\/(button|Button)\b|\bclick here\b|\b(oops|whoops|uh-oh)\b/i;
 const EMOJI = /(?![©®™↔-↙↩↪])\p{Extended_Pictographic}/u;
 const REFLEX = /\b(Inter|Roboto|Geist|Space Grotesk)\b/;
+
+// Movement: keyframes, a named animation, a transform transition, a Tailwind animate- class (spin is progress, kept under reduced motion).
+const MOTION = /@keyframes\s+[\w-]|\banimation(-name)?\s*:\s*(?!none\b)[\w-]|\btransition(-property)?\s*:[^;]*\b(transform|translate|scale|rotate)\b|(^|[\s"'`])animate-(?!spin\b|none\b)[a-z]/;
+export const REDUCE = /prefers-reduced-motion|useReducedMotion|reducedMotion|motion-reduce:|motion-safe:/;
 
 const DETECTORS = [
   { id: 'gradient-text', kind: 'tell', test: (l) => /\bbg-clip-text\b|background-clip:\s*text/i.test(l) },
@@ -186,6 +191,15 @@ const DETECTORS = [
       || /\btab[iI]ndex\s*=\s*(["'][1-9]\d*["']|\{\s*[1-9]\d*\s*\})/.test(l)),
   },
   { id: 'ui-int-no-transition-all', kind: 'rule', test: (l) => /\btransition-all\b|transition(-property)?\s*:\s*all\b/.test(l) },
+  // Once per file, and only when no file in the project handles reduced motion.
+  {
+    id: 'ui-motion-reduced', kind: 'rule',
+    test: (l, ctx) => {
+      if (!ctx.shipped || ctx.hasReduce || ctx.motionFound || !MOTION.test(l)) return false;
+      ctx.motionFound = true;
+      return true;
+    },
+  },
   {
     id: 'ui-int-real-controls', kind: 'rule',
     test: (l, ctx) => ctx.markup && /<(div|span|li|img)\b[^>]*\s(onClick|@click|on:click|v-on:click)\s*=/.test(l) && !/\brole\s*=\s*["']button["']/.test(l),
@@ -212,9 +226,9 @@ const okMark = (line) => /slop-ok:\s*\w/.test(line);
  * Findings for one file's text. `onlyLines`: a Set of 1-based line numbers to check, or null for all.
  * `stats.long` counts lines skipped for length.
  */
-export function scanText(file, content, { off = [], onlyLines = null, stats = { long: 0 } } = {}) {
+export function scanText(file, content, { off = [], onlyLines = null, stats = { long: 0 }, hasReduce = false } = {}) {
   const ext = extname(file).toLowerCase();
-  const ctx = { ext, file, content, markup: MARKUP.has(ext), shipped: !NOT_SHIPPED.test(file.replace(/\\/g, '/')), cssOnly: ['.css', '.scss', '.sass', '.less'].includes(ext) };
+  const ctx = { ext, file, content, markup: MARKUP.has(ext), shipped: !NOT_SHIPPED.test(file.replace(/\\/g, '/')), cssOnly: ['.css', '.scss', '.sass', '.less'].includes(ext), hasReduce: hasReduce || REDUCE.test(content), motionFound: false };
   const lines = content.split(/\r?\n/);
   if (lines.slice(0, 5).some((l) => /slop-ok-file:\s*\w/.test(l))) return [];
   const out = [];
@@ -310,11 +324,14 @@ export function scan(repo, { paths = [], since = null, stats = { long: 0 } } = {
     added = addedLines(repo, since);
     files = files.filter((f) => added.has(relative(repo, f).replace(/\\/g, '/')));
   }
+  // A reduced-motion rule in any file (a global reset) covers the whole project.
+  // Tests and stories don't count: they ship no styles.
+  const hasReduce = walk(repo).some((f) => !NOT_SHIPPED.test(relative(repo, f).replace(/\\/g, '/')) && REDUCE.test(readFileSync(f, 'utf8')));
   const out = [];
   for (const f of files) {
     const rel = relative(repo, f).replace(/\\/g, '/');
     if (!EXTS.has(extname(f).toLowerCase())) continue;
-    out.push(...scanText(rel, readFileSync(f, 'utf8'), { off: [...off, ...exceptedIds(exceptions, rel)], onlyLines: added ? added.get(rel) : null, stats }));
+    out.push(...scanText(rel, readFileSync(f, 'utf8'), { off: [...off, ...exceptedIds(exceptions, rel)], onlyLines: added ? added.get(rel) : null, stats, hasReduce }));
   }
   return out;
 }

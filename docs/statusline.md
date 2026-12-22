@@ -13,7 +13,7 @@ Opus 4.8 │ my-contexture │ main ●3 ↑1 │ ctx 42% (116k left) │ 5h 61%
 | model | `model.display_name` | falls back to `model.id` |
 | directory | `workspace.current_dir` | basename only |
 | git | one `git status --porcelain=v2 --branch` | branch · `●`dirty-count · `↑`ahead `↓`behind |
-| context window | tail of `transcript_path` | last turn's `input + cache_read + cache_creation` tokens; `%` colored green→yellow→red at 70/90; 200k vs 1M limit auto-detected from the model id |
+| context window | tail of `transcript_path` | last turn's `input + cache_read + cache_creation` tokens; `%` colored green→yellow→red at 70/90; limit from `context_window.context_window_size`, or 200k vs 1M guessed from the model id on Claude Code versions that don't send it |
 | plan limits | `rate_limits.five_hour`, `rate_limits.seven_day` | used %; `out in …` when the pace since the window opened uses it up before `resets_at` (yellow), red at 90%. No forecast in the first tenth of a window. Shown only on Pro, Max and Ultra plans, after the session's first reply |
 | session cost | `cost.total_cost_usd` | |
 | elapsed | `cost.total_duration_ms` | |

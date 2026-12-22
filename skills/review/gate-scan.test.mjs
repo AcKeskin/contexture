@@ -50,6 +50,14 @@ test('swallowed errors are tagged', () => {
   assert.deepEqual(tagsOf(diff('src/a.py', '+    except Exception: pass')), ['swallowed-error']);
 });
 
+test('a removed retry, fallback or catch in product code is tagged; a moved one is not', () => {
+  assert.deepEqual(tagsOf(diff('src/pay.js', '-  for (let i = 0; i < 3; i++) { // retry\n-  } catch (e) { return fallback(); }\n+  return charge();')), ['recovery-removed']);
+  assert.deepEqual(tagsOf(diff('src/pay.py', '-    except TimeoutError:\n+    pass_through()')), ['recovery-removed']);
+  assert.deepEqual(tagsOf(diff('src/pay.js', '-  } catch (e) { log(e) }\n+  } catch (err) { log(err) }')), []);
+  assert.deepEqual(tagsOf(diff('src/pay.test.js', '-  } catch (e) { done(e) }')), []);
+  assert.deepEqual(tagsOf(diff('src/pay.js', '-  // retry later')), []);
+});
+
 test('a snapshot changed with no test change is tagged; with one it is only listed', () => {
   const snap = diff('src/__snapshots__/view.test.ts.snap', '-old\n+new');
   assert.deepEqual(tagsOf(snap), ['snapshot-without-test']);

@@ -6,6 +6,13 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const prompt = process.argv[process.argv.indexOf('-p') + 1];
+// Each call's --effort, one line per call; STUB_NO_EFFORT=1 refuses the flag like a CLI that predates it.
+const effortAt = process.argv.indexOf('--effort');
+if (existsSync(join(process.cwd(), '.claude', 'cycle'))) appendFileSync(join(process.cwd(), '.claude', 'cycle', 'stub-efforts.log'), `${effortAt > 0 ? process.argv[effortAt + 1] : 'default'}\n`);
+if (effortAt > 0 && process.env.STUB_NO_EFFORT === '1') {
+  process.stderr.write("error: unknown option '--effort'\n");
+  process.exit(1);
+}
 if (prompt.startsWith('/visual critic ')) await critic(prompt.split(' ')[2]);
 if (prompt.startsWith('/cycle review ')) review(...prompt.split(' ').slice(2));
 
@@ -65,6 +72,11 @@ say({ type: 'rate_limit_event', rate_limit_info: { status: 'allowed', unifiedWin
 
 if (mode === 'error') {
   result('stage crashed', true);
+  process.exit(1);
+}
+// Fails after doing work, with text that mentions effort: must not be run again without --effort.
+if (mode === 'error-effort-text' && effortAt > 0) {
+  result('the effort field is not supported by this API', true);
   process.exit(1);
 }
 if (mode === 'capped') {

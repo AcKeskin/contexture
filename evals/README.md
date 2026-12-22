@@ -20,6 +20,10 @@ claude plugin eval . --tag negative
 
 Run it before and after changing a skill's `description`, and compare. For any paid A/B beyond this suite, write the bars first: [PREREG.md](PREREG.md). A trigger grader (`tool_used: Skill`) is left out of the score in two-arm runs; it shows as a pass/fail indicator.
 
+## Evidence for every part
+
+`node scripts/evidence-check.js` lists every skill, agent and hook bundle, biggest always-on cost first, with what shows it earns that cost ([evidence.json](evidence.json)): `eval` (cases and the recorded result), `plan` (a date by which a fair test runs, and how), or `guard` (a safety reason an average score can't show). A part with none is listed, not failed. The check fails only on a bad entry: an unknown part, a missing field, or a plan date that has passed. When an eval runs, write its result there. From gstack's ETHOS "Earn Its Place".
+
 ## Cases
 
 | Case | Checks |

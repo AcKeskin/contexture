@@ -125,6 +125,8 @@ Confirm:
 
 **Test errors?** Fix error, re-run until it fails correctly.
 
+**Forced the red by editing code or a fixture** (stub, revert the fix, one-line break)? Run `git diff` before trusting the failure: an edit that did not land looks like a failing test that works. Undo it after and check `git diff` again.
+
 ### GREEN - Minimal Code
 
 Write simplest code to pass the test.

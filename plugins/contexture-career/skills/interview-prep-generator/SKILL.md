@@ -1,6 +1,6 @@
 ---
 name: interview-prep-generator
-description: "Prepare for a job interview from the CV and the posting: a STAR story bank, likely questions, a tell-me-about-yourself script, questions to ask, and handling for hard ones. Use when the user has an interview coming, wants practice questions or STAR stories, or asks how to answer a hard question. Not for written form answers."
+description: "Prepare for job interviews: STAR story bank, likely questions, coding and system design prep, mock interviews, and which companies to apply to first. Use when the user has an interview coming, wants practice or a mock, asks how to answer a hard question, or plans a job search. Not for written form answers."
 ---
 
 # Interview Prep Generator
@@ -31,7 +31,10 @@ allow more hedging than written prose, because hedging is normal in speech.
 - The CV source and the user's own prose, from the profile.
 - The job posting. Without it, predicted questions are generic and close to worthless.
 - The round: recruiter screen, hiring manager, technical, system design, panel, final.
-  These ask different things. Ask which one if not stated.
+  These ask different things. Ask which one if not stated. For a coding, system design or
+  debugging round, use [references/technical-rounds.md](references/technical-rounds.md).
+- Before any interview is booked (starting a search, choosing where to apply), use
+  [references/search-plan.md](references/search-plan.md) instead of the flow below.
 
 ## Flow
 
@@ -43,6 +46,9 @@ that invites a question (a gap, a short stint, a domain switch).
 [references/star-bank.md](references/star-bank.md). Each story should cover more than one
 competency, because interviewers ask the same underlying thing in different words.
 
+Tag each story with every question topic it can answer, in one table. Any likely topic
+with no tag is a hole to fill before the round.
+
 **3. Predicted questions.** Split into high probability, where they should be fluent, and
 medium, where a bullet outline is enough. Tie each to a story in the bank.
 
@@ -50,6 +56,31 @@ medium, where a bullet outline is enough. Tie each to a story in the bank.
 prior work, why this role. Same shape as the written version but looser.
 
 **5. Questions to ask them.** Real ones, tied to what the user actually wants to know.
+
+**6. Practice.** Offer mock mode. Reading answers is not practice; saying them is.
+
+## Mock Mode
+
+Play the interviewer for the named round, one question at a time.
+
+- Wait for the full answer before replying. Do not hint.
+- Ask the follow-ups a real interviewer would: "how did you measure that", "what would you
+  do differently", "what if the load were ten times higher". For system design, add one
+  curveball halfway, such as taking away a component they relied on.
+- Keep time. Say when an answer passes two minutes or a coding problem passes its slot.
+- After each answer: the strongest part, the weakest moment, and one concrete fix. No score
+  without a reason.
+- At the end: which stories held up, which tags are still empty, what to practise next.
+
+Coding problems in mock mode are ones you pick to match the round, not ones the user names
+in advance. Ask the user to answer in voice where their setup allows; typed answers are
+shorter and cleaner than spoken ones, so say so in the feedback.
+
+## Debrief
+
+After each real round, ask what they were asked and where it went badly. Add new questions
+to the predicted list, fix the story or tag that failed, and note anything the company
+does differently for the next round there.
 
 ## Story Bank Rules
 
@@ -80,6 +111,13 @@ pressed. Do not improvise the number. See `salary-negotiation-prep`, which cover
 German market specifics, before the conversation happens.
 
 **Gaps or short stints.** One sentence, factual, no defensiveness. Then back to the work.
+
+**"How would you handle X?"** Answer from a time it happened, where there is one: "That
+came up when ..., and I ...". A real case beats a hypothetical.
+
+**"Explain your project."** Have two versions: one for an engineer (the design and the
+tradeoffs) and one for a product or business person (what changed for users or the team).
+Panels often mix both.
 
 ## Questions To Ask Them
 

@@ -73,3 +73,24 @@ questions:
 - **As failure or learning:** lead with what went wrong and what they changed.
 
 Prepare the framings, not separate stories. Same facts, different entry point.
+
+## Tag Table
+
+As each story is written, tag it with every question topic it can answer. Keep one table:
+
+```
+Story            | Tags
+Migration rescue | challenging project, tight deadline, ownership, tradeoff
+Vendor clash     | disagreement, cross-team, influence without authority
+```
+
+Read the table by tag, not by story: for each common topic (challenging project, conflict,
+failure, exceeded expectations, competing priorities, mentoring, ambiguity, feedback
+received) there should be at least one story, ideally two. An empty tag is a hole to fill.
+
+## Signals Of Scope
+
+In the Result, and in passing, say how big it was: how long it took, how many teams or
+people were involved, how many users or how much traffic it touched. These tell the
+interviewer the level without saying "senior". Same rule as numbers: only what the user
+can back.

@@ -28,7 +28,7 @@ It collapses the "what's true now / what shipped" scatter across spec / ledgers 
 Close-out reconciles *shipped reality* into the spec. Before doing anything, confirm the slug's work is genuinely done, not merely plan-complete:
 
 - A plan exists at `.claude/plans/<slug>/` whose status is `active` (or the work plainly shipped under this slug).
-- The done-criteria are **met** — check the spec's `done_criteria` against the working tree / the user's confirmation. If `/execute` just reported done-criteria met, that is the signal; otherwise ask: *"Confirm `<slug>` shipped and its done-criteria are met? Close-out reconciles shipped reality into the spec — a premature close-out enshrines an unfinished change. (y/N)"*
+- The done-criteria are **met** — check the spec's `done_criteria` against the working tree / the user's confirmation. If `/execute` just reported done-criteria met on the current HEAD, that is the signal; a result from an earlier commit (the tree changed since) is re-checked or named unverified at the gate, with its source (command, run or file). Otherwise ask: *"Confirm `<slug>` shipped and its done-criteria are met? Close-out reconciles shipped reality into the spec — a premature close-out enshrines an unfinished change. (y/N)"*
 - **Done-criteria met ≠ merged.** If the work is verified locally but not yet merged/released, say so and let the user decide whether to close out now or after merge. Default: close out on the user's confirmation, not on a guess.
 
 If the slug has no spec (a `--task`-mode build with no `.claude/specs/<slug>/`), there is nothing to reconcile *into* — skip reconcile, run retire + record only, and tell the user reconcile was skipped (no spec).

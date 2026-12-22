@@ -1,0 +1,13 @@
+{
+  "_doc": "What shows each part earns its always-on cost. Kinds: eval {cases, result}, plan {by: YYYY-MM-DD, how}, guard {reason}. Check: node scripts/evidence-check.js",
+  "hookBundles": {
+    "security": { "kind": "guard", "reason": "blocks rm -rf on top-level paths, .env writes and writes outside the project: a rare bad run an average score can't see" },
+    "killGuard": { "kind": "guard", "reason": "blocks kills by generic name that stop other sessions and editors" },
+    "searchGuard": { "kind": "guard", "reason": "blocks recursive searches from / or home that hang the session" },
+    "gitDiscipline": { "kind": "guard", "reason": "blocks force-push to main, global git config edits and hook-skip flags" },
+    "cloneGate": { "kind": "guard", "reason": "warns on agent config brought in by clone or pull" },
+    "diskGuard": { "kind": "guard", "reason": "stops writes when the disk is nearly full" }
+  },
+  "skills": {},
+  "agents": {}
+}

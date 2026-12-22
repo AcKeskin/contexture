@@ -68,8 +68,8 @@ main { max-width: 860px; margin: 0 auto; padding: 16px 16px 80px; }
 .card .kinds button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 textarea { width: 100%; min-height: 70px; font: inherit; font-size: 14px; color: var(--ink); background: var(--bg); border: 1px solid var(--line-2); border-radius: 6px; padding: 8px; resize: vertical; }
 .card .acts { display: flex; gap: 6px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
-.note { margin: 2px 16px 8px 47px; padding: 6px 10px; border-left: 3px solid var(--change); background: var(--accent-soft); border-radius: 0 6px 6px 0; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
-.note.k-question { border-left-color: var(--question); } .note.k-drop { border-left-color: var(--drop); }
+.note { margin: 2px 16px 8px 47px; padding: 6px 10px; border: 1px solid var(--change); background: var(--accent-soft); border-radius: 6px; font-size: 14px; display: flex; gap: 8px; align-items: baseline; }
+.note.k-question { border-color: var(--question); } .note.k-drop { border-color: var(--drop); }
 .note b { font-weight: 600; } .note .body { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .note button { padding: 2px 8px; font-size: 12px; }
 .dialog { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, .4); display: flex; align-items: center; justify-content: center; padding: 16px; }

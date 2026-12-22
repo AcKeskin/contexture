@@ -159,7 +159,10 @@ function lastContextTokens(transcriptPath) {
   return null;
 }
 
+// Claude Code sends the window size; older versions don't, so guess from the model id.
 function contextLimit(d) {
+  const size = d.context_window && d.context_window.context_window_size;
+  if (Number.isFinite(size) && size > 0) return size;
   const id = (d.model && (d.model.id || d.model.display_name) || '').toLowerCase();
   return /\[1m\]|\b1m\b/.test(id) ? 1_000_000 : 200_000;
 }

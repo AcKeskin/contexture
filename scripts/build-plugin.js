@@ -11,6 +11,9 @@
 // same bundles on as a bootstrap install. Also checks the project-memory MCP
 // bundle is current.
 //
+// Also prints the plugin's always-on tokens from `claude plugin details`
+// (skipped when claude is not installed; never fails the build).
+//
 // Usage:
 //   node scripts/build-plugin.js           # write the files
 //   node scripts/build-plugin.js --check   # exit 1 if any is stale
@@ -19,6 +22,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const { DEFAULT_ENABLED } = require('../bootstrap/lib/enablement');
+const { parseDetails, modelVisible } = require('./lib/plugin-details');
 
 const ROOT = path.join(__dirname, '..');
 const TEMPLATE = path.join(ROOT, 'settings', 'settings.template.json');
@@ -222,6 +226,28 @@ function buildCopilotAgents() {
     });
 }
 
+// Model-visible always-on tokens were ~3,970 on 2026-12-20; warn when they grow past this.
+const ALWAYS_ON_BUDGET = 4500;
+
+function reportAlwaysOn(name) {
+  let text;
+  try {
+    text = execFileSync('claude', ['--plugin-dir', ROOT, 'plugin', 'details', name], { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] });
+  } catch (err) {
+    console.log(`always-on tokens: skipped (${err.code === 'ENOENT' ? 'claude not found' : 'claude plugin details failed'})`);
+    return;
+  }
+  const details = parseDetails(text);
+  if (details.alwaysOn == null) {
+    console.log('always-on tokens: skipped (no Always-on line in claude plugin details)');
+    return;
+  }
+  const userOnly = userOnlySkills();
+  const visible = modelVisible(details, userOnly);
+  console.log(`always-on tokens: ~${visible} (claude plugin details says ~${details.alwaysOn}; it also counts the ${userOnly.length} user-only skills, which are not in the model's skill list)`);
+  if (visible > ALWAYS_ON_BUDGET) console.warn(`warning: always-on tokens over ${ALWAYS_ON_BUDGET}: shorten skill or agent descriptions, or make a skill user-only`);
+}
+
 function json(value) {
   return JSON.stringify(value, null, 2) + '\n';
 }
@@ -287,6 +313,7 @@ function main() {
   } catch {
     bundleOk = false;
   }
+  reportAlwaysOn(manifest.name);
   if ((check && stale) || !bundleOk) process.exit(1);
 }
 

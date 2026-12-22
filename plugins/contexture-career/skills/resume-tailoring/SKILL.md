@@ -1,6 +1,6 @@
 ---
 name: resume-tailoring
-description: "Tailor a resume, CV or portfolio site to a target role through a short interview and section-by-section rewrites, or run a scored ATS audit of a resume against a job posting. Use when the user wants their resume or CV improved, targeted at a job, made more senior, checked for ATS, or their portfolio reviewed for hiring. Not for typo fixes."
+description: "Tailor a resume, CV, LinkedIn profile or portfolio site to a target role through a short interview and section-by-section rewrites, or run a scored ATS audit of a resume against a job posting. Use when the user wants their resume, CV or LinkedIn improved, targeted at a job, made more senior, checked for ATS, or their portfolio reviewed for hiring. Not for typo fixes."
 ---
 
 # Resume Tailoring
@@ -53,7 +53,7 @@ Ask whether to go ahead.
 
 For each section (summary, each role, projects, skills, portfolio): what is wrong, why, the new version, and 2 to 3 tone options when useful. Never rewrite the whole document in one reply unless asked.
 
-For missing numbers, use [references/metrics-upgrade.md](references/metrics-upgrade.md). For a portfolio site, use [references/portfolio-review.md](references/portfolio-review.md).
+For missing numbers, use [references/metrics-upgrade.md](references/metrics-upgrade.md). For a portfolio site, use [references/portfolio-review.md](references/portfolio-review.md). For a LinkedIn profile, use [references/linkedin.md](references/linkedin.md).
 
 ## Modes
 

@@ -49,7 +49,7 @@ All read-only:
 **Body** — per the contract below, layered on any existing template:
 - Detect a PR template in order: `.github/PULL_REQUEST_TEMPLATE.md` → `.github/pull_request_template.md` → `docs/PULL_REQUEST_TEMPLATE.md`. If one exists, its content is the **baseline**; fill the skill's sections on top of it rather than replacing it. (Multiple templates under `.github/PULL_REQUEST_TEMPLATE/` → v2; for v1, surface that they exist and let the user pick one to paste.)
 - **## Summary** — open with the problem in one or two plain sentences, in the user's words where they gave them (from the session, the issue, or the commit messages). Then 1–3 bullets on the fix. Not a list of every file or function touched; not a commit-log copy.
-- **## Test plan** — a checklist of how the change was verified or how a reviewer can verify it.
+- **## Test plan** — a checklist of how the change was verified or how a reviewer can verify it. Each result, count or "passes" names its source (the command, run or file) and comes from the commit being pushed; one from an earlier commit is run again or marked unverified. From garrytan/gstack ETHOS 8 (read 2026-12-20).
 - **Closes line** — `Closes #NNN` when a commit referenced an issue and it's the issue this PR resolves. Only when confident; otherwise omit.
 - **No AI-attribution footer.**
 

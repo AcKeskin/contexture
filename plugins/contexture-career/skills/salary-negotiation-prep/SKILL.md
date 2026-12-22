@@ -46,7 +46,9 @@ with few comparable postings, widen the search to the nearest broader role famil
 **2. Establish the floor and target.** Floor is the number below which the user declines. Target
 is the number they ask for. They are different and both should be decided before any call.
 
-**3. Locate the leverage.** A competing offer is the only strong lever. After that:
+**3. Locate the leverage.** A competing offer is the only strong lever, so time the search
+for offers to land together (see `interview-prep-generator`'s search plan). With several
+offers, negotiate the least wanted first and the first choice last. After that:
 scarce domain skill, a role that has been open a long time, being already in Germany with
 a settled visa status. Also ask for the employer's pay range before the interview: the
 directive gives applicants that right once their country has transposed it (see the reference).
@@ -62,6 +64,8 @@ the reference for the full list.
   target at the bottom, not in the middle.
 - Justify with market data and scope, never with personal need.
 - One counter. Two is acceptable if something material changed. Three reads badly here.
+- When they say an offer is final, treat it as final. Decide on it; do not push again.
+- Stay polite in every message. Recruiters talk to the hiring team.
 - Get it in writing before resigning anything. A verbal Zusage is not a contract.
 - Do not negotiate before there is an offer. Expectations questions in a first round are a
   screen, not a negotiation.

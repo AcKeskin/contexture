@@ -46,7 +46,7 @@ One file per review run. The terminal report, the vault markdown and the review 
   "findings": [{
     "id": "F001",                         // stable across runs and iterations; rank is display order only
     "file": "src/api/limit.ts", "line": "42-48",
-    "severity": "high",                   // critical | high | medium | low
+    "severity": "high",                   // critical | high | medium | low. critical/high need a harm statement: impact = what breaks, for whom; chain or a test = how this change causes it. Else medium at most; nits are low
     "effort": "S",                        // S | M | L
     "category": "performance",            // the caller's category or the angle name
     "angles": ["performance", "correctness"],

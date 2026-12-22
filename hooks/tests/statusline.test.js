@@ -50,3 +50,16 @@ test('both windows, used up and missing fields', () => {
   });
   assert.strictEqual(out, '5h 100%');
 });
+
+test('context: uses context_window_size, else guesses from the model id', () => {
+  const fs = require('fs');
+  const os = require('os');
+  const tp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sl-')), 't.jsonl');
+  fs.writeFileSync(tp, JSON.stringify({ message: { usage: { input_tokens: 100000 } } }) + '\n');
+  const sized = render({ transcript_path: tp, model: { id: 'claude-opus-5-6' }, context_window: { context_window_size: 1000000 } });
+  assert.match(sized, /ctx 10% \(900k left\)/);
+  const old = render({ transcript_path: tp, model: { id: 'claude-opus-5-6' } });
+  assert.match(old, /ctx 50% \(100k left\)/);
+  const oneM = render({ transcript_path: tp, model: { id: 'claude-opus-5-6[1m]' } });
+  assert.match(oneM, /ctx 10%/);
+});

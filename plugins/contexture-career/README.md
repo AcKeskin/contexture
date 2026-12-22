@@ -8,10 +8,10 @@ Job-search skills for Claude Code. Separate from the main contexture plugin; ins
 
 | Skill | Use it for |
 |-------|-----------|
-| `resume-tailoring` | Tailor a CV or portfolio site to a role, section by section; scored ATS audit against a job posting |
+| `resume-tailoring` | Tailor a CV, LinkedIn profile or portfolio site to a role, section by section; scored ATS audit against a job posting |
 | `cover-letter-generator` | Cover or motivation letter for one posting |
 | `application-form-filler` | Copy-paste answers for application form fields |
-| `interview-prep-generator` | Story bank, likely questions and hard-question handling for a round |
+| `interview-prep-generator` | Story bank with tags, likely questions, coding and system design prep, mock interviews, which companies to apply to first |
 | `salary-negotiation-prep` | Range, counter and scripts, calibrated for Germany and the EU |
 | `application-voice` | Library only: makes generated text sound like you and strips AI fingerprints |
 

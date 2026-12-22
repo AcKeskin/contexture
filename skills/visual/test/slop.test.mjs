@@ -166,3 +166,17 @@ test('text faded with opacity is flagged; disabled, hover and motion are not', (
   assert.deepEqual(ids('a.tsx', '<p className="text-sm opacity-100">Shown</p>'), []);
   assert.deepEqual(ids('a.css', '.hint { opacity: 0.6; }'), [], 'css lines are not checked');
 });
+
+test('animation with no reduced-motion rule is flagged once per file; a rule in any file covers the project', () => {
+  const css = '.a { animation: fade 200ms; }\n@keyframes fade { from { opacity: 0; } }\n.b { transition: transform 150ms ease-out; }\n';
+  assert.deepEqual(scanText('a.css', css).map((f) => [f.id, f.line]), [['ui-motion-reduced', 1]]);
+  assert.deepEqual(scanText('a.css', css, { hasReduce: true }), []);
+  assert.deepEqual(scanText('a.css', `${css}@media (prefers-reduced-motion: reduce) { .a { animation: none; } }\n`), []);
+  assert.deepEqual(scanText('a.css', '.c { transition: background-color 150ms; animation: none; }\n'), [], 'color transitions and none pass');
+  assert.deepEqual(scanText('a.tsx', '<i className="animate-spin" /><b className="motion-safe:animate-pulse" />\n'), [], 'spinners and motion-safe pass');
+  assert.equal(scanText('a.tsx', '<b className="animate-pulse" />\n')[0]?.id, 'ui-motion-reduced');
+
+  const dir = repo(['bad.css']);
+  writeFileSync(join(dir, 'src', 'reset.css'), '@media (prefers-reduced-motion: reduce) { * { animation-duration: 0.01ms !important; } }\n');
+  assert.ok(!scan(dir).some((f) => f.id === 'ui-motion-reduced'), 'global reset covers bad.css');
+});

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { request } from 'node:http';
 import { createRequire } from 'node:module';
 import {
-  runLoop, readRanked, readConfig, pickSlice, feedLine, stopReason, notify, startStatusServer, renderDigest, visualFilePath, statusJson, prsJson, readUsage, usageWait, stageModel, confirmedEffort, configWithoutRunBranches, isRunBranch, unlinkOutsideLinks, ciState,
+  runLoop, readRanked, readConfig, pickSlice, feedLine, stopReason, notify, startStatusServer, renderDigest, visualFilePath, statusJson, prsJson, readUsage, usageWait, stageModel, stageReasoning, confirmedEffort, configWithoutRunBranches, isRunBranch, unlinkOutsideLinks, ciState,
 } from '../cycle-loop.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -77,6 +77,9 @@ test('two runs end to end, then it stops at the run count', async () => {
   assert.deepEqual(models, ['1 opus', '2 sonnet', '3 sonnet', '4 sonnet', '5 sonnet'], 'audit on opus, S slice on sonnet by default');
   assert.equal(runs[0].stages[2].model, 'sonnet');
   assert.equal(runs[0].stages[2].cost, 0.25);
+  const efforts = readFileSync(join(repo, '.claude', 'cycle', 'stub-efforts.log'), 'utf8').trim().split('\n').slice(0, 5);
+  assert.deepEqual(efforts, ['default', 'low', 'low', 'low', 'low'], 'audit at the CLI default, S slice at low');
+  assert.equal(runs[0].stages[2].reasoning, 'low');
 });
 
 test('stageModel: fixed models, auto by effort, and empty for the CLI default', () => {
@@ -104,6 +107,51 @@ test('models in config.md override the defaults', () => {
   assert.equal(cfg.models_M, 'opus');
   assert.equal(cfg.models_S, 'sonnet');
   assert.equal(cfg.models_work, 'auto');
+});
+
+test('stageReasoning: fixed, auto by slice size, and empty for no flag', () => {
+  const cfg = { reasoning_audit: '', reasoning_work: 'auto', reasoning_S: 'low', reasoning_M: 'medium', reasoning_L: '' };
+  assert.equal(stageReasoning(cfg, 1, 'S'), '', 'audit: no flag');
+  assert.equal(stageReasoning(cfg, 3, 's'), 'low');
+  assert.equal(stageReasoning(cfg, 3, 'M'), 'medium');
+  assert.equal(stageReasoning(cfg, 3, 'L'), '');
+  assert.equal(stageReasoning({ ...cfg, reasoning_work: 'high' }, 4, 'S'), 'high');
+  assert.equal(stageReasoning({ ...cfg, reasoning_work: '' }, 4, 'S'), '', 'work: empty turns it off');
+});
+
+test('reasoning in config.md overrides the defaults', () => {
+  const repo = mkdtempSync(join(tmpdir(), 'cfg-'));
+  mkdirSync(join(repo, '.claude', 'cycle'), { recursive: true });
+  writeFileSync(join(repo, '.claude', 'cycle', 'config.md'), '---\nreasoning:\n  S: medium\n  M:\n  review: high\n---\n');
+  const cfg = readConfig(repo);
+  assert.equal(cfg.reasoning_S, 'medium');
+  assert.equal(cfg.reasoning_M, '', 'an empty key sends no flag');
+  assert.equal(cfg.reasoning_review, 'high');
+  assert.equal(cfg.reasoning_audit, '');
+});
+
+test('a CLI without --effort: each stage runs again without the flag', async () => {
+  process.env.STUB_MODE = 'ok';
+  process.env.STUB_NO_EFFORT = '1';
+  try {
+    const repo = fixtureRepo({ max_runs: 1 });
+    assert.equal(await runLoop(repo), '1 runs finished');
+    const run = Object.values(loopJson(repo).runs)[0];
+    assert.equal(run.stages[3].outcome, 'done');
+    const efforts = readFileSync(join(repo, '.claude', 'cycle', 'stub-efforts.log'), 'utf8').trim().split('\n');
+    assert.deepEqual(efforts.slice(0, 3), ['default', 'low', 'default'], 'refused at low, then run with no flag');
+    assert.match(readFileSync(join(repo, '.claude', 'cycle', Object.keys(loopJson(repo).runs)[0], 'stage-2.log'), 'utf8'), /effort low not supported here/);
+  } finally {
+    delete process.env.STUB_NO_EFFORT;
+  }
+});
+
+test('a stage that did work and then failed is not run again without --effort', async () => {
+  process.env.STUB_MODE = 'error-effort-text';
+  const repo = fixtureRepo();
+  assert.equal(await runLoop(repo), 'a stage errored twice in a row');
+  const efforts = readFileSync(join(repo, '.claude', 'cycle', 'stub-efforts.log'), 'utf8').trim().split('\n');
+  assert.deepEqual(efforts, ['default', 'low', 'low'], 'stage 2 at low twice, never again without the flag');
 });
 
 test('a block parks the slice and the next run takes the next one', async () => {

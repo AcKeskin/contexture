@@ -1,6 +1,6 @@
 # Review angles
 
-The briefs [review](SKILL.md) §3 hands each angle, verbatim (inline for the default angles, to one fresh agent each with `--angles`). One angle, one question. A finding outside the agent's angle is left for the angle that owns it.
+The briefs [review](SKILL.md) §3 hands each angle, verbatim (inline for the default angles, to one fresh agent each with `--angles`). One angle, one question. A finding outside the agent's angle is left for the angle that owns it. For every angle: an extra the change didn't need (tests for untouched code, a dashboard, more hardening, polish) is not a finding; drop it at merge. `none` is a fine answer. From garrytan/gstack #5676 (read 2026-12-20).
 
 ## Built-in angles
 
