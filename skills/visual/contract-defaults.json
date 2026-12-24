@@ -22,6 +22,7 @@
     { "id": "glow-halo", "tell": "A colored glow or radial spotlight behind content or around elements." },
     { "id": "cream-default", "tell": "A warm cream or beige page background chosen by default, not by the contract." },
     { "id": "decorative-grid", "tell": "A grid, dot or stripe pattern background with no map, canvas or measurement under it." },
+    { "id": "serif-accent-word", "tell": "One word in a heading switched to italic serif as an accent." },
     { "id": "reflex-font", "tell": "Inter, Roboto, Geist or Space Grotesk used for everything where the contract names no font." },
     { "id": "bounce-easing", "tell": "Bounce or elastic easing, or the same fade-up entrance on every section." },
     { "id": "fake-liveness", "tell": "Pulsing dots or typing cursors that are not tied to a live process." },

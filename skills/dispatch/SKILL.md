@@ -13,7 +13,7 @@ When you have multiple unrelated failures (different test files, different subsy
 
 **Core principle:** Dispatch one agent per independent problem domain. Let them work concurrently.
 
-**Before any Agent-tool call, walk the three hard-cap gates in [Hard caps](#hard-caps). A failed gate aborts the dispatch.** The hard caps prevent runaway recursion, geometric cost compounding, and parent loss of synthesis — failure modes the soft "When to Use" heuristics below do not catch on their own.
+**Before any Agent-tool call, walk the three hard-cap gates in [Hard caps](#hard-caps).** They prevent runaway recursion, geometric cost compounding, and parent loss of synthesis, which the "When to Use" heuristics below do not catch.
 
 ## When to Use
 

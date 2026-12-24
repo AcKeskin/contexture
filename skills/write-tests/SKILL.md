@@ -113,6 +113,15 @@ This is the systematic-debugging posture: a failing test is a *question about wh
 
 Never imply exhaustiveness. "Tests pass" means the authored cases pass, not that the target is fully verified.
 
+### 6a. Plant a bug (do the tests catch anything?)
+
+Once the authored suite passes, check it can fail. For each target, change one line the tests should pin (flip a branch, move a boundary by one, change a return value), run the suite, expect a failure, then undo the change.
+
+- Skip a target whose source file has uncommitted changes; say so in the report. Undoing must not touch the user's work.
+- Run `git diff` after the edit (it landed) and after the undo (the file is back as it was). An edit that did not land looks like a test that caught it.
+- Report one line per target: `caught` (which test failed) or `not caught` (the line changed). A `not caught` is a gap: propose the missing case; do not add it without the user's OK.
+- One planted line per target. This is a spot check, not mutation testing.
+
 ### 7. Stop
 
 Do not invoke `/review`, do not commit. The authored tests are the user's to run in CI and commit. Do not auto-run `/write-tests` again. If authoring hit **testability friction** (couldn't test a behavior without reaching into internals), surface that as a *testability* signal in the code (a testability-design finding) rather than lowering the test standard to work around it.
@@ -124,6 +133,7 @@ Do not invoke `/review`, do not commit. The authored tests are the user's to run
 - **Does not enshrine suspected bugs.** Characterization pins behavior to enable refactoring; suspicious behavior is flagged for confirmation, never silently asserted correct.
 - **Does not auto-adjust a failing test to match the code.** A failure surfaces a code-vs-test question (§6). Auto-matching defeats the purpose.
 - **Does not claim exhaustiveness.** Reports covered AND deliberately-not-covered.
+- **Does not leave a planted bug in.** Each planted line is undone and checked with `git diff` (§6a).
 - **Does not re-judge coverage inside the language-pro agent.** The agent writes the accepted plan idiomatically; it does not redesign it.
 - **Does not lower the standard to dodge testability friction.** Surfaces the friction as a code-design signal instead.
 - **Does not replace `test-driven-development`.** That's the test-first workflow for new code; this authors tests for code that already exists.

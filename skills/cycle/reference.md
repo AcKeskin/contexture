@@ -2,6 +2,10 @@
 
 Read when the step you are on points here, or when something fails.
 
+## Adapt claims
+
+For stage 1's **Adapt** finds. A claim about behaviour, a limit or a default also carries the exact sentence it rests on: copy it with `node "${CLAUDE_SKILL_DIR}/../research/quote-check.mjs" find <url> <words>` and confirm it with `check <url> "<quote>"` (exit 1: not on the page, so fix the quote, find another source, or drop the claim). For the claims the plan leans on, ask the page once whether it limits them ("when enabled", a version, a plan tier); a quote found is not a claim proven. A claim that still cannot be checked is marked *unverified*.
+
 ## What cycle does NOT do
 
 - **Not a verifier.** Review, tests and the project's capture tools judge the work.

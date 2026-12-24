@@ -14,6 +14,7 @@ The scope-dialed fit-and-intent organ. One lens — *does this serve the origina
 
 - `/checkpoint` — auto-detect the scope (below) and audit at that zoom.
 - `/checkpoint --scope diff|module|corpus` — force the zoom.
+- `/checkpoint --stuck` — the same thing keeps getting revised without progress (see §2a).
 - Natural language: "does this change fit the bigger picture", "did I drift from what I wanted", "do these modules I just built actually fit together", "step back on what we shipped".
 - **Do not auto-fire.** Mode A, user-invoked. No hook, no session-end trigger.
 
@@ -56,6 +57,19 @@ When a module-scope checkpoint confirms a built unit is **good and worth keeping
 ### corpus scope — the history + system audit
 
 Runs the eight corpus passes defined in [corpus-passes.md](corpus-passes.md) — decision & delivery (decision integrity, intent-vs-shipped, uncaptured lessons, consolidation) and organ surface (responsibility overlap, dead config, pipeline gaps, coherence vs vision) — through `retrospect-core`. A slug argument narrows to the conformance sub-mode (spec→ship `MET/PARTIAL/MISSING/EXTRA`) defined there.
+
+## 2a. Stuck route (`--stuck`)
+
+For the third or later rejected or reworked draft of the same thing (a design, a fix, a wording), or the same test failing after a third change. Another small revision is the wrong move. Instead, no edits, and report:
+
+1. **Settled** — what the user has accepted so far and the constraints each rejection added, one line each.
+2. **Three routes**, each with its first step and the check that shows it works:
+   - **Keep** — the current shape, one named gap fixed.
+   - **Change one part** — swap the part the rejections keep hitting.
+   - **Redesign** — a different approach to the same goal.
+3. **Pick** — the route you recommend, and what would make you drop it.
+
+Wait for the user's choice before editing. Skips the findings flow below.
 
 ## 3. Findings flow — batch, then apply selected
 

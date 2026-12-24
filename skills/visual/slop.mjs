@@ -155,6 +155,12 @@ const DETECTORS = [
       || /fonts\.googleapis\.com\/css2?\?family=(Inter|Roboto|Geist|Space\+Grotesk)\b/.test(l)
       || /\bfont-\['?(Inter|Roboto|Geist|Space_Grotesk)/.test(l),
   },
+  {
+    id: 'serif-accent-word', kind: 'tell',
+    // One word in a sans heading switched to italic serif: <h1>Build <em class="font-serif italic">faster</em></h1>.
+    // Only on a heading line: an italic serif pull quote is not the tell.
+    test: (l, ctx) => ctx.markup && /<h[1-6]\b/.test(l) && /<(em|i|span)\b[^>]*\b(font-serif\b[^>]*\bitalic|italic\b[^>]*\bfont-serif)\b/.test(l),
+  },
   { id: 'emoji-icons', kind: 'tell', test: (l, ctx) => ctx.markup && ctx.shipped && EMOJI.test(l) },
   {
     id: 'eyebrow-labels', kind: 'tell',

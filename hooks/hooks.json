@@ -302,6 +302,16 @@
         ]
       },
       {
+        "matcher": "WebSearch|WebFetch|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" searchBudget search-budget.js",
+            "timeout": 5
+          }
+        ]
+      },
+      {
         "matcher": "Bash",
         "hooks": [
           {
@@ -377,6 +387,15 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" loopGuard loop-guard.js",
+            "timeout": 5
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/plugin-gate.js\" searchBudget search-budget.js",
             "timeout": 5
           }
         ]

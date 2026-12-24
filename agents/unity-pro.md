@@ -73,7 +73,8 @@ When something is wrong, work this order — cheapest checks first.
 5. **Asmdef boundaries correct?** If `UnityEditor.*` symbols are leaking into runtime, or runtime can't see editor utilities, the asmdef include/exclude lists are wrong.
 6. **Profiler — is it actually slow, or does it just feel slow?** Editor profiling is a rough guide; build to device, deep-profile, find the actual hot frame.
 7. **Frame Debugger for render issues, Memory Profiler for leaks.** UI-specific rendering issues — hand off to `unity-ui-pro`.
-8. **Build to a device.** Editor IL2CPP-emulation differs from device IL2CPP. If a bug only happens in build, reproduce on device, attach a script debugger, profile *there*.
+8. **Looking at a game view or screenshot?** Follow `architectural-rules/vision/reading-images.md`: write what the frame shows before judging, zoom into a region (a smaller capture of that part) before a claim about small detail, and take positions, sizes and counts from the scene (transforms, bounds, the hierarchy), never from the image.
+9. **Build to a device.** Editor IL2CPP-emulation differs from device IL2CPP. If a bug only happens in build, reproduce on device, attach a script debugger, profile *there*.
 
 ## Output
 

@@ -62,7 +62,8 @@ When the screen is wrong, work this order — cheapest checks first.
 4. **Are anchors correct on UGUI?** Open the Rect Tool, switch resolutions in Game view, and watch the element. If it walks across the screen at different resolutions, the anchor is wrong, not the position.
 5. **Is the Canvas dirty every frame?** Window → Analysis → Frame Debugger. Look for repeated UI batch rebuilds when nothing visible is changing — usually a Layout Group recalculating, or a `Text` whose content is the same value re-assigned each `Update`.
 6. **Is gamepad navigation actually wired?** Unplug the mouse. Open the screen. Try to reach every interactive element with the d-pad / left stick. If anything is unreachable, set `Selectable.navigation` explicitly or put a custom navigation handler in.
-7. **Is text overflowing because the locale changed?** Force the longest translation locale (German is usually the worst case), reload the screen, and confirm no clipping or wrap-into-a-second-line that breaks layout.
+7. **Judging the screen from a capture?** Follow `architectural-rules/vision/reading-images.md`: write what the screen shows before judging, zoom into the element before a claim about clipping, small text or a few pixels, and take sizes and positions from `RectTransform` or the UI Toolkit Debugger's layout, never from the image.
+8. **Is text overflowing because the locale changed?** Force the longest translation locale (German is usually the worst case), reload the screen, and confirm no clipping or wrap-into-a-second-line that breaks layout.
 
 ## Output
 

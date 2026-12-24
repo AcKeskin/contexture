@@ -11,6 +11,7 @@ import { createRequire } from 'node:module';
 import {
   runLoop, readRanked, readConfig, pickSlice, feedLine, stopReason, notify, startStatusServer, renderDigest, visualFilePath, statusJson, prsJson, readUsage, usageWait, stageModel, stageReasoning, confirmedEffort, configWithoutRunBranches, isRunBranch, unlinkOutsideLinks, ciState,
 } from '../cycle-loop.mjs';
+import { loadImageLibs } from '../../visual/visual.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const STUB = join(HERE, 'fixtures', 'stub-claude.mjs').replace(/\\/g, '/');
@@ -440,6 +441,7 @@ const VISUAL = join(HERE, '..', '..', 'visual', 'visual.mjs');
 const DRAW = join(HERE, '..', '..', 'visual', 'test', 'fixtures', 'draw.mjs').replace(/\\/g, '/');
 const DRAW_TREE = join(HERE, 'fixtures', 'draw-tree.mjs').replace(/\\/g, '/');
 process.env.VISUAL_SCRIPT = VISUAL;
+await loadImageLibs(); // installs pngjs on a fresh tree before it is resolved below
 process.env.PNGJS_PATH = createRequire(VISUAL).resolve('pngjs');
 
 /** Adds a visual contract with two states; `editor` shows the run branch's change, `present` never changes. */
@@ -449,9 +451,10 @@ function withVisual(repo) {
   mkdirSync(join(repo, '.claude', 'visual'), { recursive: true });
   writeFileSync(join(repo, '.claude', 'visual', 'contract.json'), JSON.stringify({
     tokens: { source: 'design/tokens.json' },
+    // Colors are quoted: sh reads an unquoted `#` as a comment.
     states: [
-      { id: 'editor', shows: 'editor', command: `node ${DRAW_TREE} out/editor.png #110e18`, output: 'out/editor.png' },
-      { id: 'present', shows: 'present mode', command: `node ${DRAW} out/present.png #110e18`, output: 'out/present.png' },
+      { id: 'editor', shows: 'editor', command: `node ${DRAW_TREE} out/editor.png "#110e18"`, output: 'out/editor.png' },
+      { id: 'present', shows: 'present mode', command: `node ${DRAW} out/present.png "#110e18"`, output: 'out/present.png' },
     ],
   }));
   return repo;

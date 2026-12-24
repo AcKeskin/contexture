@@ -1,6 +1,6 @@
 ---
 name: execute
-description: "Run a plan step-by-step with verification gates, honoring the autonomy contract — never advances silently past a failure. Use when a drafted plan is ready to implement. User-invoked: /execute [slug | path] [--from N] [--strategy sequential|subtask|multi-agent]. Never auto-fires."
+description: "Run a plan step-by-step with verification gates, honoring the autonomy contract — never advances silently past a failure. Use when a drafted plan is ready to implement. User-invoked: /execute [slug | path] [--from N] [--strategy sequential|subtask|multi-agent] [--blind-tests]. Never auto-fires."
 ---
 
 # execute
@@ -159,7 +159,7 @@ Wait for the user's choice. Never advance on a `fail`.
 
 #### 4a. Done-criteria assessment
 
-When the plan's pinned spec has `done_criteria`, read [done-criteria.md](done-criteria.md) now and run it: assess each criterion (command, artifact or user-attested), show the table, and let the user confirm, override with a reason, or abort. The autonomy contract's `stopping` posture shapes the pass; it never decides whether a criterion is met. Never auto-confirm. Skip it for a legacy spec with no criteria, a `--task` run or `spec: none`, or a missing spec file (warn first).
+When the plan's pinned spec has `done_criteria`, read [done-criteria.md](done-criteria.md) now and run it: assess each criterion (command, artifact or user-attested), show the table, and let the user confirm, override with a reason, or abort. The autonomy contract's `stopping` posture shapes the pass; it never decides whether a criterion is met. With `--blind-tests`, also run [blind-tests.md](blind-tests.md). Never auto-confirm. Skip it for a legacy spec with no criteria, a `--task` run or `spec: none`, or a missing spec file (warn first).
 
 #### 4b. Summary
 
@@ -188,8 +188,6 @@ See [reference.md](reference.md), *What execute does not do*: no plan drafting, 
   > Step N has no files listed. Update the plan with concrete paths first.
 
 - **Inconsistent heading shapes** (`## Step 2: <goal>` then `## step three: <goal>`). Warn and best-effort parse numeric prefix. If no numeric prefix is recoverable, stop and ask the user to fix the plan.
-
-- **Plan edited mid-run.** Abort (3e option 2), edit, re-run `/execute <slug> --from N`. No in-flight plan edits. Typo/verification fixes may edit the active version directly; shape changes go through `/draft-plan <slug>` for a new version.
 
 - **Plan status is `superseded` or `abandoned`.** Warn before running:
 

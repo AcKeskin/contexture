@@ -27,6 +27,120 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-24 — New /research skill with a search budget hook; ui-craft: brand brief (infer first, ask for gaps), fresh-eyes check, platforms and new tells; visual: vision rule, look.mjs, closer critic, align.mjs skips data-optical boxes, installs pngjs and pixelmatch on first image command; codemap Data section with tables and the files that use them; execute: opt-in blind spec tests; Godot runtime rules; Unity view_game region, zoom, numbered marks and screen_rects; write-tests plants one bug per target to check the tests can fail; coordinate: outward or hard-to-undo hand-offs need the user's OK; review findings start with their trigger; checkpoint --stuck route after the third rework.
+
+_27 added, 60 changed, 0 removed._
+
+### Agents
+- changed `agents/unity-pro.md`
+- changed `agents/unity-ui-pro.md`
+
+### Architectural rules
+- added `architectural-rules/godot/runtime.md`
+- added `architectural-rules/ui-craft/brand.md`
+- added `architectural-rules/ui-craft/platforms.md`
+- added `architectural-rules/vision/reading-images.md`
+- changed `architectural-rules/README.md`
+- changed `architectural-rules/ui-craft/craft-floor.md`
+- changed `architectural-rules/ui-craft/direction.md`
+- changed `architectural-rules/ui-craft/refuse-defaults.md`
+
+### Bootstrap
+- changed `bootstrap/lib/enablement.js`
+
+### Commands
+- added `commands/research.md`
+- changed `commands/checkpoint.md`
+
+### Cross-tool instructions
+- added `.github/instructions/vision.instructions.md`
+- changed `.github/instructions/ui-craft.instructions.md`
+- changed `.github/instructions/universal.instructions.md`
+
+### Docs
+- changed `docs/architectural-rules.md`
+- changed `docs/reference.md`
+- changed `docs/skills-catalog.md`
+
+### Hooks
+- added `hooks/search-budget.js`
+- added `hooks/tests/search-budget.test.js`
+- changed `hooks/clone-gate.js`
+- changed `hooks/hooks.json`
+- changed `hooks/rule-prime.js`
+
+### MCP servers
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ImageDraw.cs`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ImageDraw.cs.meta`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ScreenRects.cs`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ScreenRects.cs.meta`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ScreenRectsTool.cs`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ScreenRectsTool.cs.meta`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ViewRegion.cs`
+- added `mcps/unity/unity-package/Editor/Tools/Vision/ViewRegion.cs.meta`
+- added `mcps/unity/unity-package/Tests/Editor/ViewRegionTests.cs`
+- added `mcps/unity/unity-package/Tests/Editor/ViewRegionTests.cs.meta`
+- changed `mcps/unity/README.md`
+- changed `mcps/unity/unity-package/Editor/Tools/Vision/CameraCapture.cs`
+- changed `mcps/unity/unity-package/Editor/Tools/Vision/ViewGameTool.cs`
+
+### Other
+- added `cursor/rules/vision.mdc`
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `copilot/agents/security-reviewer.agent.md`
+- changed `copilot/agents/unity-pro.agent.md`
+- changed `copilot/agents/unity-ui-pro.agent.md`
+- changed `cursor/rules/ui-craft.mdc`
+- changed `cursor/rules/universal.mdc`
+- changed `scripts/build-plugin.js`
+
+### Settings
+- changed `settings/settings.template.json`
+
+### Skills
+- added `skills/execute/blind-tests.md`
+- added `skills/research/SKILL.md`
+- added `skills/update-codemap/datastore.mjs`
+- added `skills/update-codemap/test/datastore.test.mjs`
+- added `skills/visual/look.md`
+- added `skills/visual/look.mjs`
+- added `skills/visual/match.md`
+- added `skills/visual/test/look.test.mjs`
+- changed `skills/checkpoint/SKILL.md`
+- changed `skills/coordinate/SKILL.md`
+- changed `skills/coordinate/reference.md`
+- changed `skills/cycle/SKILL.md`
+- changed `skills/cycle/reference.md`
+- changed `skills/cycle/test/cycle-loop.test.mjs`
+- changed `skills/design-proposal/references/diagram-check.md`
+- changed `skills/dispatch/SKILL.md`
+- changed `skills/execute/SKILL.md`
+- changed `skills/execute/reference.md`
+- changed `skills/research/quote-check.mjs`
+- changed `skills/research/test/quote-check.test.mjs`
+- changed `skills/review/SKILL.md`
+- changed `skills/review/findings-schema.md`
+- changed `skills/review/verify.md`
+- changed `skills/token-report/SKILL.md`
+- changed `skills/token-report/token-report.mjs`
+- changed `skills/token-report/token-report.test.mjs`
+- changed `skills/update-codemap/SKILL.md`
+- changed `skills/update-codemap/codemap.mjs`
+- changed `skills/update-codemap/spec.md`
+- changed `skills/visual/SKILL.md`
+- changed `skills/visual/align.mjs`
+- changed `skills/visual/contract-defaults.json`
+- changed `skills/visual/slop.mjs`
+- changed `skills/visual/test/align.test.mjs`
+- changed `skills/visual/test/fixtures/slop/bad.tsx`
+- changed `skills/visual/test/fixtures/slop/good.tsx`
+- changed `skills/visual/test/slop.test.mjs`
+- changed `skills/visual/test/visual.test.mjs`
+- changed `skills/visual/visual.mjs`
+- changed `skills/write-tests/SKILL.md`
+
 ## 2026-12-22 — cycle sets an effort level per stage (small slices low, medium ones medium), passed as --effort; new ui-craft motion rules with a reduced-motion check; plugin pages pass text contrast, use a 12px floor and drop slop tells; review: Critical/High findings need a harm statement, gate-scan tags a removed recovery path; plans keep one Not in scope line; pr-author and close-out only count test results from the current commit; debugging names which of four checks failed before retrying, TDD and debugging check git diff before trusting a forced red; dispatch never uses the fork agent type; evals list evidence per part (evidence-check.js); build-plugin prints always-on token cost; statusline reads the real context window size; new-agents-md keeps user rules in the global file and always runs the cold-reader walk; contexture-career: deeper interview prep with technical rounds, search plan and LinkedIn check.
 
 _9 added, 48 changed, 0 removed._

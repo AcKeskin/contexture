@@ -1,6 +1,6 @@
 {
   "name": "contexture",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "displayName": "Contexture",
   "description": "Architectural rules primed before coding, a review pass after, safety hooks, and a spec-to-ship workflow.",
   "author": {
@@ -134,6 +134,12 @@
       "type": "boolean",
       "title": "Loop guard",
       "description": "When a turn keeps hitting the same failure, suggest a different approach once, then tell you how to interrupt.",
+      "default": true
+    },
+    "search_budget": {
+      "type": "boolean",
+      "title": "Search budget",
+      "description": "When one agent passes 15 web searches or page reads, or 40 code searches, in a turn, tell it once to answer with what it has or name the gap; again at twice that. web and code under searchBudget in ~/.claude/hook-config.json (0 turns one off).",
       "default": true
     },
     "inbox": {

@@ -11,6 +11,20 @@ namespace UnityMcp.Editor.Tools.Vision
     {
         public static byte[] RenderCameraToPng(Camera camera, int width, int height)
         {
+            var tex = RenderCameraToTexture(camera, width, height);
+            try
+            {
+                return tex.EncodeToPNG();
+            }
+            finally
+            {
+                Object.DestroyImmediate(tex);
+            }
+        }
+
+        /// <summary>The camera's frame as a readable texture. Caller destroys it.</summary>
+        public static Texture2D RenderCameraToTexture(Camera camera, int width, int height)
+        {
             // 24-bit depth so opaque + transparent geometry both rasterize sanely.
             var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             var prevTarget = camera.targetTexture;
@@ -27,7 +41,9 @@ namespace UnityMcp.Editor.Tools.Vision
                 readback.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 readback.Apply();
 
-                return readback.EncodeToPNG();
+                var result = readback;
+                readback = null;
+                return result;
             }
             finally
             {

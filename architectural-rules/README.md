@@ -35,7 +35,8 @@ architectural-rules/
 ├── rendering/           scope: [rendering],  relevance: when-domain-rendering
 ├── webrtc/              scope: [webrtc],     relevance: when-domain-webrtc
 ├── codecs/              scope: [codecs],     relevance: when-domain-codecs
-└── ui-craft/            scope: [ui-craft],   relevance: when-domain-ui-craft — also primed per turn by UI file extensions (.css, .html, .vue, …) and words (ui, css, frontend)
+├── ui-craft/            scope: [ui-craft],   relevance: when-domain-ui-craft — also primed per turn by UI file extensions (.css, .html, .vue, …) and words (ui, css, frontend)
+└── vision/              scope: [vision],     relevance: when-domain-vision — also primed per turn by image file extensions (.png, .jpg, .webp) and the word screenshot
 ```
 
 New languages / domains: create a new sub-folder. Do not nest further.

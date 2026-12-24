@@ -75,7 +75,7 @@ function parseJsonc(text) {
       i = end < 0 ? text.length : end + 1;
     } else out += c;
   }
-  return JSON.parse(out.replace(/^﻿/, '').replace(/,(\s*[}\]])/g, '$1'));
+  return JSON.parse(out.replace(/^\uFEFF/, '').replace(/,(\s*[}\]])/g, '$1'));
 }
 
 function hookCommands(node, event, out, depth = 0) {
@@ -97,7 +97,7 @@ function mcpServers(servers, label) {
 // What one file would make run by itself.
 function checkFile(kind, text) {
   if (kind === 'frontmatter') {
-    const fm = text.replace(/^﻿/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
+    const fm = text.replace(/^\uFEFF/, '').match(/^---\r?\n([\s\S]*?)\r?\n---/);
     if (!fm || !/^\s*hooks\s*:/m.test(fm[1])) return [];
     const cmd = fm[1].match(/^\s*-?\s*command\s*:\s*(.+)$/m);
     return [`frontmatter hooks${cmd ? ` run: ${short(cmd[1])}` : ''}`];

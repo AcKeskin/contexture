@@ -27,7 +27,7 @@
     },
     {
       "name": "contexture-ui",
-      "version": "0.8.4",
+      "version": "0.8.5",
       "description": "Work pane and status line for contexture: files, plan steps, decisions and the rules primed this session, beside the chat.",
       "author": {
         "name": "Ali Can Keskin",
@@ -78,7 +78,7 @@
     {
       "name": "contexture-career",
       "source": "./plugins/contexture-career",
-      "version": "0.8.4",
+      "version": "0.8.5",
       "strict": false,
       "description": "Job-search skills: tailor a resume, ATS audit, cover letters, application forms, interview prep and salary negotiation, all in your own voice from a local career profile.",
       "author": {

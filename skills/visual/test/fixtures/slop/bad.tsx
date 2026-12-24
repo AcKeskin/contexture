@@ -6,6 +6,7 @@ export function Hero() {
       <div className="absolute -z-10 h-96 w-96 rounded-full bg-purple-500/30 blur-3xl" />
       <p className="text-xs uppercase tracking-widest text-gray-500">Platform</p>
       <h1 className="bg-gradient-to-r from-purple-600 to-blue-500 bg-clip-text text-transparent">Ship faster</h1>
+      <h2 className="text-4xl">Built for <em className="font-serif italic">makers</em></h2>
       <p className="text-xs uppercase tracking-widest">Features</p>
       <p>Supercharge your workflow. Trusted by 10,000+ teams.</p>
       <p>Lorem ipsum dolor sit amet</p>

@@ -290,6 +290,16 @@ test('critic input carries findings and stops at the image cap', () => {
   assert.equal(input.images.length, 2);
   assert.ok(input.omitted >= 1);
   assert.ok(input.tells.some((t) => t.id === 'gradient-text'));
+  assert.equal(input.states[0].boxes, null, 'no boxes written');
+});
+
+test('critic input points at a state\'s element boxes when the stage wrote them', () => {
+  const repo = fixtureRepo();
+  captureAfter(repo);
+  mkdirSync(join(runVisual(repo), 'boxes'), { recursive: true });
+  writeFileSync(join(runVisual(repo), 'boxes', 'editor.json'), JSON.stringify([{ sel: 'h1', x: 0, y: 0, w: 20, h: 10 }]));
+  const input = criticInput(repo, RUN, ['editor']);
+  assert.equal(input.states.find((st) => st.id === 'editor').boxes, `.claude/cycle/${RUN}/visual/boxes/editor.json`);
 });
 
 test('verdict validation needs a contract line, or a full taste record', () => {

@@ -86,6 +86,12 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 | `new-mcp` | Manual | Scaffolds an MCP server project under `mcps/`. TypeScript or Python, simple tool servers or API wrappers. Writes files, installs deps, builds, registers the server. |
 | `new-agents-md` | Manual | Generates a vendor-neutral `AGENTS.md` by projecting this Claude-Code corpus (CLAUDE.md tree, rules, landmines, commands) into a flat file other agents (Codex, Cursor, Aider) can read, interviewing only for gaps the corpus can't know. |
 
+## Research
+
+| Skill | Mode | What it does |
+|---|---|---|
+| `research` | Auto | Web research on a budget. Sizes the question (lookup, compare, survey) and gives it a search and page-read cap; subagents only for a survey of separate parts. Before answering, every claim the answer leans on gets its exact sentence checked on the page (`quote-check.mjs`), one search on the main claim being wrong, and every cited URL checked to open. Also used by `cycle`'s Adapt step. |
+
 ## Writing and prose
 
 | Skill | Mode | What it does |
@@ -102,7 +108,7 @@ The main pipeline. Each stage writes a versioned artefact the next stage reads.
 | `cycle` | Manual | Unattended dev-cycle loop. One setup conversation (tools, limits, never-touch list, GitHub choice, notifications), then `cycle-loop.mjs` runs cycle after cycle while you are away: audit with online prior art, a slice picked by the script, plan, implement, review/fix, and a draft PR when allowed. Each run keeps a decision trail (`decisions.tsv`, evidence pointers, audited before the PR) and the PR body gets an `## Attention` list from a cold reader. Watch through `/cycle status`, `/cycle watch`, a localhost status page and notifications; jump in by answering cards. |
 | `visual` | Manual | Visual organ for UI projects. `/visual setup` writes one design contract (canonical tokens, references, screen states and their capture commands); `/cycle` then captures what each change touched, runs pixel and style checks, and starts a fresh critic session that approves, asks for a revision, or settles a taste call within the contract. You review its decisions afterwards on the status page, agree or disagree, and roll a baseline back. `/visual break <component>` stress-tests one component on a throwaway page and reports what visibly broke. The contract keeps every deliberate rule break in one `exceptions` list (rule, where, functional why, files). |
 | `install-check` | Manual | Checks the contexture install and prints a fix per problem: node version, hook scripts load, `hook-config.json` parses, MCP build and npm deps present, a newer release out. Read-only. |
-| `token-report` | Manual | Where this project's tokens go, from local transcripts: API usage, the start-up cost of each session, tool output by call shape, files read again, installed skills never used, CLAUDE.md size. Read-only, sends nothing. |
+| `token-report` | Manual | Where this project's tokens go, from local transcripts: API usage, the start-up cost of each session, tool output by call shape, files read again, installed skills never used, CLAUDE.md size, and what each web research session cost. Read-only, sends nothing. |
 | `update-changelog` | Manual + callable | Appends one dated line per shipped unit to the canonical `CHANGELOG.md`. Offered by `recap`, `checkpoint`, `execute`, `spec`, `draft-plan`. One line per shipped unit, not per commit. |
 
 ## Library-only
@@ -119,10 +125,11 @@ Not user-invocable; no slash command exists.
 
 ## Auto-firing summary
 
-Only three skills fire without being asked:
+Only four skills fire without being asked:
 
 - `prep` — first substantive task, after `/clear`, on topic shift
 - `pre-push` — about to `git push`
 - `pr-author` — about to `gh pr create`, or first push to a non-default branch with no open PR
+- `research` — an answer needs web searches or page reads
 
 `capture` auto-*proposes* on high-stakes signals but still gates on accept/edit/reject. Everything else is manual.

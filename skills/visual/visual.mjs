@@ -32,12 +32,22 @@ import { createHash } from 'node:crypto';
 // pngjs and pixelmatch load only for the image commands, so `contrast` and the rest run before `npm ci`.
 let PNG;
 let pixelmatch;
-export async function loadImageLibs() {
-  PNG ??= (await import('pngjs')).default.PNG;
-  pixelmatch ??= (await import('pixelmatch')).default;
+const HERE = dirname(fileURLToPath(import.meta.url));
+
+// Nothing installs them with the skill, so the first image command runs `npm ci` here.
+export function installImageLibs() {
+  if (existsSync(join(HERE, 'node_modules', 'pngjs')) && existsSync(join(HERE, 'node_modules', 'pixelmatch'))) return;
+  console.error('visual: installing pngjs + pixelmatch (one time)');
+  const r = spawnSync('npm', ['ci', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: HERE, stdio: ['ignore', 'ignore', 'inherit'], shell: process.platform === 'win32' });
+  if (r.status !== 0) throw new Error(`could not install pngjs + pixelmatch; run \`npm ci\` in ${HERE}`);
 }
 
-const HERE = dirname(fileURLToPath(import.meta.url));
+export async function loadImageLibs() {
+  if (PNG && pixelmatch) return;
+  installImageLibs();
+  PNG = (await import('pngjs')).default.PNG;
+  pixelmatch = (await import('pixelmatch')).default;
+}
 const DEFAULTS = JSON.parse(readFileSync(join(HERE, 'contract-defaults.json'), 'utf8'));
 const CAPTURE_TIMEOUT_MS = 10 * 60 * 1000;
 export const VERDICTS = ['consistent', 'needs-revision', 'taste'];
@@ -602,7 +612,9 @@ export function criticInput(repo, run, touched) {
     const base = baselineFile(repo, id);
     const findings = existsSync(join(runVisual, 'findings.json'))
       ? JSON.parse(readFileSync(join(runVisual, 'findings.json'), 'utf8')).filter((f) => f.state === id) : [];
-    return { id, touched: touched.includes(id), after: existsSync(after) ? after : null, before: existsSync(before) ? before : null, baseline: existsSync(base) ? base : null, findings };
+    // Element boxes of the after capture (align.mjs probe), for numbered marks: look.mjs marks.
+    const boxes = join(runVisual, 'boxes', `${id}.json`);
+    return { id, touched: touched.includes(id), after: existsSync(after) ? after : null, before: existsSync(before) ? before : null, baseline: existsSync(base) ? base : null, boxes: existsSync(boxes) ? boxes : null, findings };
   });
   const images = [];
   for (const s of states) for (const k of ['after', 'baseline', 'before']) if (s[k]) images.push({ state: s.id, kind: k, file: s[k] });
@@ -621,7 +633,7 @@ export function criticInput(repo, run, touched) {
       notes: c.notes || '',
     },
     tells: activeTells(c),
-    states: states.map((s) => ({ ...s, after: s.after && rel(s.after), before: s.before && rel(s.before), baseline: s.baseline && rel(s.baseline) })),
+    states: states.map((s) => ({ ...s, after: s.after && rel(s.after), before: s.before && rel(s.before), baseline: s.baseline && rel(s.baseline), boxes: s.boxes && rel(s.boxes) })),
     images: kept.map((i) => ({ ...i, file: rel(i.file) })),
     omitted: images.length - kept.length,
   };

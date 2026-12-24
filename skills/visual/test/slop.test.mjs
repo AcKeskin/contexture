@@ -30,7 +30,7 @@ test('every detector fires on the bad fixtures and nothing on the good ones', ()
   const found = scan(repo());
   const ids = new Set(found.map((f) => f.id));
   const expected = ['gradient-text', 'purple-hero-gradient', 'glow-halo', 'glassmorphism', 'gradient-buttons', 'bounce-easing', 'floating-motion',
-    'fake-liveness', 'reflex-font', 'emoji-icons', 'eyebrow-labels', 'numbered-sections', 'side-stripe', 'decorative-grid', 'heavy-shadows',
+    'fake-liveness', 'serif-accent-word', 'reflex-font', 'emoji-icons', 'eyebrow-labels', 'numbered-sections', 'side-stripe', 'decorative-grid', 'heavy-shadows',
     'buzzword-copy', 'invented-stats', ...Object.keys(RULES)];
   for (const id of expected) assert.ok(ids.has(id), `${id} fired`);
   assert.deepEqual(found.filter((f) => f.file.includes('good')), [], 'good fixtures are clean');

@@ -290,6 +290,23 @@
         }
       ]
     },
+    "searchBudget": {
+      "UserPromptSubmit": [
+        {
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/search-budget.js", "timeout": 5 }
+          ]
+        }
+      ],
+      "PostToolUse": [
+        {
+          "matcher": "WebSearch|WebFetch|Grep|Glob",
+          "hooks": [
+            { "type": "command", "command": "node __HOME__/.claude/hooks/search-budget.js", "timeout": 5 }
+          ]
+        }
+      ]
+    },
     "inbox": {
       "SessionStart": [
         {

@@ -83,6 +83,22 @@ function resultChars(block) {
   return 0;
 }
 
+// Web research calls: the built-in tools and MCP search/fetch tools.
+const WEB = /^(WebSearch|WebFetch)$|web_?search|web_?fetch/i;
+const RESEARCH_SKILL = /(^|:)(deep-)?research$/;
+
+// The session a transcript belongs to: its own name, or its parent's for a subagent.
+function sessionOf(file) {
+  return basename(dirname(file)) === 'subagents' ? basename(dirname(dirname(file))) : basename(file, '.jsonl');
+}
+
+// Research sessions: any session (with its subagents) that searched or fetched the web.
+function researchRuns(perSession) {
+  return [...perSession.values()]
+    .filter((r) => r.searches + r.fetches > 0)
+    .sort((a, b) => b.tokens - a.tokens);
+}
+
 function median(xs) {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -97,10 +113,15 @@ export function scan(files) {
   const shapes = new Map();
   const reads = new Map();
   const used = new Set();
+  const perSession = new Map();
   let sessions = 0;
   for (const file of files) {
     const isSub = basename(dirname(file)) === 'subagents';
     if (!isSub) sessions++;
+    const sessionKey = sessionOf(file);
+    const run = perSession.get(sessionKey) || { session: sessionKey, tokens: 0, searches: 0, fetches: 0, webTokens: 0, subagents: 0, skills: [] };
+    perSession.set(sessionKey, run);
+    if (isSub) run.subagents++;
     const calls = new Map();
     let first = null;
     for (const d of lines(file)) {
@@ -115,12 +136,21 @@ export function scan(files) {
           usage.cacheRead += u.cache_read_input_tokens || 0;
           usage.output += u.output_tokens || 0;
           usage.requests++;
+          run.tokens += (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.output_tokens || 0);
           if (first === null) first = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0);
         }
         for (const b of content) {
           if (b.type !== 'tool_use') continue;
           calls.set(b.id, b);
-          if (b.name === 'Skill' && b.input && b.input.skill) used.add(String(b.input.skill).replace(/^.*:/, ''));
+          if (b.name === 'Skill' && b.input && b.input.skill) {
+            const name = String(b.input.skill).replace(/^.*:/, '');
+            used.add(name);
+            if (RESEARCH_SKILL.test(name) && !run.skills.includes(name)) run.skills.push(name);
+          }
+          if (WEB.test(b.name)) {
+            if (/fetch/i.test(b.name)) run.fetches++;
+            else run.searches++;
+          }
           // A skill opened through the more-skills hub is a Read of its SKILL.md.
           const hub = b.name === 'Read' && b.input && /[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md$/i.exec(String(b.input.file_path || ''));
           if (hub) used.add(hub[1]);
@@ -139,6 +169,7 @@ export function scan(files) {
           s.tokens += est(chars);
           s.max = Math.max(s.max, est(chars));
           shapes.set(key, s);
+          if (WEB.test(call.name)) run.webTokens += est(chars);
           if (call.name === 'Read' && call.input && call.input.file_path) {
             const r = reads.get(call.input.file_path) || { file: call.input.file_path, reads: 0, tokens: 0 };
             r.reads++;
@@ -157,6 +188,7 @@ export function scan(files) {
     tools: [...shapes.values()].sort((a, b) => b.tokens - a.tokens),
     rereads: [...reads.values()].filter((r) => r.reads > 1).sort((a, b) => b.tokens - a.tokens),
     used: [...used].sort(),
+    research: researchRuns(perSession),
   };
 }
 
@@ -196,6 +228,19 @@ export function alwaysFiles(home, project) {
   return out;
 }
 
+export function researchSummary(runs, top) {
+  const tokens = runs.map((r) => r.tokens);
+  return {
+    sessions: runs.length,
+    searches: runs.reduce((n, r) => n + r.searches, 0),
+    fetches: runs.reduce((n, r) => n + r.fetches, 0),
+    webTokens: runs.reduce((n, r) => n + r.webTokens, 0),
+    median: median(tokens),
+    max: tokens.length ? Math.max(...tokens) : 0,
+    runs: runs.slice(0, Math.min(top, 5)),
+  };
+}
+
 export function report({ project, home, env, days, top, skillDirs }) {
   const dir = join(configDir(env, home), 'projects', projectSlug(project));
   const files = transcriptFiles(dir, Date.now() - days * 86400000);
@@ -217,6 +262,7 @@ export function report({ project, home, env, days, top, skillDirs }) {
       rereads: s.rereads.slice(0, top),
       skills: { installed: skills.length, used: s.used, unused, unusedListingChars: unused.reduce((n, k) => n + k.listingChars, 0) },
       always: alwaysFiles(home, project),
+      research: researchSummary(s.research, top),
     },
   };
 }
@@ -245,6 +291,14 @@ export function render(d) {
   out.push('  ' + (vis.map((k) => `${k.name} (${k.listingChars})`).join(', ') || 'none'));
   const userOnly = d.skills.unused.filter((k) => !k.visible);
   if (userOnly.length) out.push(`  Never used, not in the listing (no listing cost): ${userOnly.map((k) => k.name).join(', ')}`);
+  const r = d.research;
+  if (r.sessions) {
+    out.push('');
+    out.push(`Web research: ${r.sessions} of ${d.sessions} sessions searched or fetched the web (${r.searches} searches, ${r.fetches} fetches, results ~${n(r.webTokens)} tokens).`);
+    out.push(`  API tokens per research session, subagents and cache reads included: median ${n(r.median)}, max ${n(r.max)}.`);
+    out.push('    tokens  searches  fetches  subagents  session (skill)');
+    for (const x of r.runs) out.push(`  ${n(x.tokens).padStart(8)}  ${String(x.searches).padStart(8)}  ${String(x.fetches).padStart(7)}  ${String(x.subagents).padStart(9)}  ${x.session}${x.skills.length ? ` (${x.skills.join(', ')})` : ''}`);
+  }
   out.push('');
   out.push('Loaded every session: ' + (d.always.map((a) => `${a.file} ~${n(a.tokens)}`).join(', ') || 'no CLAUDE.md'));
   return out.join('\n');

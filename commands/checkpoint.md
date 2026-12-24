@@ -11,6 +11,7 @@ Forms:
 - `/checkpoint --scope diff` — fit on a change: runs `/code-review` (correctness) **and** a fit-pass ("does this serve the intent and cohere with the whole"), in one report.
 - `/checkpoint --scope module` — the post-build checkpoint over the just-built module(s): drift-from-intent, **integration-fit** (do the pieces cohere), continue-or-kill, lessons.
 - `/checkpoint --scope corpus` — the history + organ-surface audit (decision integrity, intent-vs-shipped, uncaptured lessons, consolidation; organ overlap, dead config, pipeline gaps, vision drift) via `retrospect-core`.
+- `/checkpoint --stuck` — the same thing keeps getting reworked: lists what is settled, gives keep / change one part / redesign with a first step and a check each, and a pick. No edits until you choose.
 
 Auto-detect: a diff/PR in play → diff; a just-built / named module → module; no target → corpus; ambiguous → asks once. The resolved scope is shown in the report header so you can correct it.
 

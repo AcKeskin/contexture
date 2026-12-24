@@ -54,7 +54,7 @@ One file per review run. The terminal report, the vault markdown and the review 
     "title": "Redis call per request inside the loop",
     "impact": "Rate-limit checks get slower as a request names more keys.", // one plain line for the human: what it costs, not how
     "chain": ["routes.ts:18 handler", "limit.ts:40 checkAll", "limit.ts:44 redis.incr"], // call path the model followed
-    "what": "One round-trip per key; 50 keys → 50 calls on the request path.",
+    "what": "A request with many keys: one round-trip per key; 50 keys → 50 calls on the request path.", // starts with the trigger: the input or state that makes it happen. No trigger you can name = a `needs_validation` row, not a finding. A guard, fallback or catch no input can reach is itself a finding (low)
     "quote": "for (const k of keys) await redis.incr(k)",
     "fix": "Batch with a pipeline.",
     "suggestion": "await redis.pipeline(keys.map(k => ['incr', k])).exec()", // literal block or null

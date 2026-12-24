@@ -33,6 +33,12 @@ test('a box centred on the line is not off at its other edges', () => {
   assert.equal(nearMisses([box('a', 0, 0, 24, 24), box('b', 30, 0, 24, 24), box('low', 60, 2, 24, 24)]).length, 1, 'same size, 2px low is still off');
 });
 
+test('a box marked optical is not a near miss', () => {
+  const col = [box('h2', 20, 0, 200, 30), box('p.a', 20, 40, 300, 20)];
+  assert.equal(nearMisses([...col, box('play', 22, 70, 24, 24)]).length, 1, 'unmarked 2px nudge is flagged');
+  assert.deepEqual(nearMisses([...col, box('play', 22, 70, 24, 24, { optical: true })]), [], 'marked nudge is not');
+});
+
 test('one finding per box per direction, repeats counted', () => {
   const row = [box('a', 0, 0, 50, 30), box('b', 60, 0, 50, 30), box('c', 120, 1, 50, 30)];
   const misses = nearMisses(row);
@@ -50,6 +56,19 @@ test('probe measures a rendered page', async (t) => {
     const lines = format(nearMisses(await page.evaluate(probe, 500)));
     assert.equal(lines.length, 1);
     assert.match(lines[0], /^left: p:nth-of-type\(2\) "Off" is \+2px off 20px/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('probe marks boxes inside data-optical', async (t) => {
+  let chromium;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { return t.skip('playwright not installed'); }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<body style="margin:0;padding:20px;font:16px sans-serif"><h2 style="margin:0 0 8px">Title</h2><p style="margin:0 0 8px">Body</p><p data-optical style="margin:0 0 0 2px">Off</p></body>');
+    assert.deepEqual(nearMisses(await page.evaluate(probe, 500)), []);
   } finally {
     await browser.close();
   }
@@ -114,6 +133,23 @@ test('sizeProbe skips links in a sentence and measures a control by its label', 
     assert.ok(!lines.some((l) => l.includes('label') || l.includes('input')), 'checkbox measured by its label');
     assert.equal(lines.filter((l) => l.startsWith('small target: button')).length, 2);
     assert.ok(lines.some((l) => /small text: small "fine print" is 9px/.test(l)));
+  } finally {
+    await browser.close();
+  }
+});
+
+test('probe skips words set apart inside a sentence', async (t) => {
+  let chromium;
+  try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { return t.skip('playwright not installed'); }
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<body style="margin:0;padding:20px;font:16px sans-serif;width:400px">
+      <p>Open <a href="#">Settings</a> and turn on <strong>Autopilot</strong> to run tasks.</p>
+      <p><a href="#" style="display:block">A link on its own</a></p></body>`);
+    const texts = (await page.evaluate(probe, 500)).map((b) => b.text);
+    assert.ok(!texts.includes('Settings') && !texts.includes('Autopilot'), texts.join('|'));
+    assert.ok(texts.includes('A link on its own'));
   } finally {
     await browser.close();
   }

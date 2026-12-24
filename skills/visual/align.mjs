@@ -8,6 +8,8 @@
 // clear gaps are fine. Only boxes in the same column (left, right, center x) or the
 // same row (top, bottom, center y) are compared, and never a box with one it contains.
 // Text is measured by its ink (the text's own box), not its element's padding box.
+// A box inside `data-optical` is nudged by eye on purpose (a play icon, a round shape):
+// it is never reported as off a line.
 // It also lists text and click targets under the size floor (ui-floor-sizes): text under 11px,
 // targets under 24x24px with less than 24px clear around them (WCAG 2.2 target size).
 // Exit 1 when a near miss or an undersized item is found. From pritamux/gridlines probe.js (MIT, read 2026-11-23).
@@ -70,6 +72,10 @@ export function probe(max = 1500) {
     let box = r;
     let kind = 'box';
     let align;
+    // A word set apart inside a sentence (a link, bold, code) follows the sentence, not a grid.
+    const inSentence = text.length && getComputedStyle(el).display === 'inline' &&
+      [...(el.parentElement?.childNodes ?? [])].some((n) => n.nodeType === 3 && n.textContent.trim());
+    if (inSentence) continue;
     if (text.length) {
       const range = document.createRange();
       range.setStartBefore(text[0]);
@@ -87,7 +93,7 @@ export function probe(max = 1500) {
     if (box.width <= 1 || box.height <= 1) continue;
     els.push(el);
     out.push({
-      sel: name(el), kind, ...(align ? { align } : {}),
+      sel: name(el), kind, ...(align ? { align } : {}), ...(el.closest('[data-optical]') ? { optical: true } : {}),
       text: text.map((n) => n.textContent.trim()).join(' ').slice(0, 30),
       x: box.left + scrollX, y: box.top + scrollY, w: box.width, h: box.height,
     });
@@ -142,6 +148,8 @@ export function nearMisses(boxes, tol = DEFAULT_TOL) {
     for (const [i, j] of near) {
       // The box with more exact partners holds the line; the other is off it.
       const [line, off] = exact[i] >= exact[j] ? [i, j] : [j, i];
+      // Marked as an optical nudge: off the measured line on purpose.
+      if (list[off].optical) continue;
       // Two boxes a hair apart happens by chance on any busy page; a line needs 2 boxes on it.
       if (exact[line] === 0) continue;
       // Centred on the line's box (an icon in a centred row or column): its other edges may differ.

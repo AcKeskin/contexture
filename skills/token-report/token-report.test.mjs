@@ -115,3 +115,28 @@ test('CLI: --json reply and usage error', () => {
   assert.equal(bad.status, 2);
   assert.equal(JSON.parse(bad.stdout).error.code, 'usage');
 });
+
+test('research: sessions with web calls, subagents counted with their parent', () => {
+  const home = tmp();
+  const project = join(home, 'app');
+  mkdirSync(project, { recursive: true });
+  const dir = join(home, '.claude', 'projects', projectSlug(project));
+  mkdirSync(join(dir, 'r1', 'subagents'), { recursive: true });
+  const u = (n) => ({ input_tokens: n, cache_creation_input_tokens: 0, cache_read_input_tokens: n, output_tokens: 0 });
+  writeFileSync(join(dir, 'r1.jsonl'), [
+    asst('a1', u(1000), [use('w0', 'Skill', { skill: 'anthropic-skills:deep-research' }), use('w1', 'WebSearch', { query: 'x' })]),
+    user([result('w0', 'ok'), result('w1', 'r'.repeat(400))]),
+  ].join('\n'));
+  writeFileSync(join(dir, 'r1', 'subagents', 'agent-a.jsonl'), [
+    asst('a2', u(500), [use('w2', 'WebFetch', { url: 'https://x' })]),
+    user([result('w2', 'p'.repeat(800))]),
+  ].join('\n'));
+  writeFileSync(join(dir, 'plain.jsonl'), asst('a3', u(50), [use('b1', 'Bash', { command: 'ls' })]));
+  const d = report({ project, home, env: {}, days: 14, top: 10, skillDirs: [] }).data;
+  assert.equal(d.research.sessions, 1);
+  assert.equal(d.research.searches, 1);
+  assert.equal(d.research.fetches, 1);
+  assert.equal(d.research.webTokens, 300);
+  assert.deepEqual(d.research.runs[0], { session: 'r1', tokens: 3000, searches: 1, fetches: 1, webTokens: 300, subagents: 1, skills: ['deep-research'] });
+  assert.match(render(d), /Web research: 1 of 2 sessions searched/);
+});

@@ -51,8 +51,8 @@ Its rules come from a hand-run on a real UI project, where an uninstructed criti
 ## Audit (`/visual audit`)
 
 1. `node <skill-dir>/visual.mjs capture <repo> --out <run>/visual/audit --tree <worktree of origin/base>` for every state.
-2. Diff each capture against its baseline, run `styles` when a dump exists, and run `node <skill-dir>/slop.mjs <repo>`: the tells and ui-craft slips that show in code (gradient text, glow, glass, bounce, reflex fonts, emoji icons, made-up stats, removed focus outlines, clickable divs). It needs no contract and respects `tells_off`. For a page a URL can load, run `node <skill-dir>/align.mjs --url <url>`: it lists edges 1-3px off a line other boxes share, and text under 11px or click targets under 24px (in your own Playwright spec: `page.evaluate(probe)` and `page.evaluate(sizeProbe)` from `align.mjs`, then `align.mjs <boxes.json> --sizes <sizes.json>`).
-3. Look at the captures against the contract, the references and the tell list, and list gaps under the audit's *Polish* heading: state, region, the contract line, the evidence. **Check every claim against the code first**: a code comment can record that a "defect" is deliberate. A gap the contract does not settle is a taste-call row, not a defect.
+2. Diff each capture against its baseline, run `styles` when a dump exists, and run `node <skill-dir>/slop.mjs <repo>`: the tells and ui-craft slips that show in code (gradient text, glow, glass, bounce, reflex fonts, emoji icons, made-up stats, removed focus outlines, clickable divs). It needs no contract and respects `tells_off`. For a page a URL can load, run `node <skill-dir>/align.mjs --url <url>`: it lists edges 1-3px off a line other boxes share (a box inside `data-optical` is a deliberate nudge and is skipped), and text under 11px or click targets under 24px (in your own Playwright spec: `page.evaluate(probe)` and `page.evaluate(sizeProbe)` from `align.mjs`, then `align.mjs <boxes.json> --sizes <sizes.json>`).
+3. Look at the captures against the contract, the references and the tell list, as the critic does below (size, describe first, crop before a claim), and list gaps under the audit's *Polish* heading: state, region, the contract line, the evidence. **Check every claim against the code first**: a code comment can record that a "defect" is deliberate. A gap the contract does not settle is a taste-call row, not a defect.
 
 ## Verify (`/visual verify <run>`, inside stage 4)
 
@@ -60,7 +60,7 @@ Inside a `/cycle` run, **the loop** takes the captures, not the stage: after sta
 
 What stage 4 still does:
 1. Leave the run branch's worktree in place and built.
-2. Run `slop.mjs <repo> --since origin/<base>` on the run's worktree and fix what it finds, or mark the line `slop-ok: <why>` when the contract or brief asked for it. A `slop-ok` reason repeated across files belongs in `exceptions`. Run `styles` when a dump exists, and write findings to `<run>/visual/findings.json`. `styles` groups findings by likely cause and puts the biggest effect first: when one selector holds all the others in a group, it is the `cause`, so fix it there and the rest follow. Fix from the top. A contrast finding carries `fix`: `token` is the nearest contract color that passes (use it first); `shift` is the same color with only its OKLCH lightness moved, for when no token fits (add it as a token). `visual.mjs contrast <fg> <bg> [--large] [--tokens <file>]` gives the same for one pair, with no contract. Optionally write `<run>/visual/touched.json` with `regions` (`{ "<state>": "x,y,w,h" }`) for the parts you changed; the loop keeps them.
+2. Run `slop.mjs <repo> --since origin/<base>` on the run's worktree and fix what it finds, or mark the line `slop-ok: <why>` when the contract or brief asked for it. A `slop-ok` reason repeated across files belongs in `exceptions`. Run `styles` when a dump exists, and write findings to `<run>/visual/findings.json`. `styles` groups findings by likely cause and puts the biggest effect first: when one selector holds all the others in a group, it is the `cause`, so fix it there and the rest follow. Fix from the top. A contrast finding carries `fix`: `token` is the nearest contract color that passes (use it first); `shift` is the same color with only its OKLCH lightness moved, for when no token fits (add it as a token). `visual.mjs contrast <fg> <bg> [--large] [--tokens <file>]` gives the same for one pair, with no contract. Optionally write `<run>/visual/touched.json` with `regions` (`{ "<state>": "x,y,w,h" }`) for the parts you changed; the loop keeps them. For a page a URL or the capture spec can load, write its element boxes to `<run>/visual/boxes/<state>.json` (`align.mjs --url <url> --out <file>`, or `page.evaluate(probe)` in the spec): the critic gets numbered marks from them.
 3. Stop there. **Do not judge your own work.** The loop starts the critic as its own session once stage 4 records its outcome. On a rerun of stage 4 after the critic asked for a revision, read `<run>/visual/verdicts.json` and fix each `needs-revision` first.
 
 ## The critic (`/visual critic <run>`, headless only)
@@ -68,7 +68,11 @@ What stage 4 still does:
 You are the critic: a fresh session that has not seen how the change was made. Judge only what the files show.
 
 1. Read `<run>/visual/critic-input.json`. It lists the states to judge, their before / after / baseline images, the references with what to take from each, the contract summary, the active tells, and the deterministic findings.
-2. Look at every image it lists, and nothing else of the run's history.
+2. Look at every image it lists, and nothing else of the run's history, the way the vision rule says (`architectural-rules/vision/reading-images.md`):
+   - Run `look.mjs size` on each capture first ([look.md](look.md) lists the commands). When it is shrunk, judge it in `look.mjs tile` parts.
+   - Before any verdict, write what each state shows: its regions, the text you can read, what each control says. Then judge against that list.
+   - When the state has `boxes`, run `look.mjs marks <after> <boxes> --out <scratch>/marks-<state>.png --scale <device scale>` and open it. Name the mark number and its selector in `region`.
+   - Crop a region before writing `needs-revision` about it (`look.mjs crop <after> x,y,w,h --out <scratch>/…`), and look at the crop before you decide. Counts, alignment, sizes and contrast come from the findings, not from your eyes.
 3. For each state, decide one verdict:
    - `consistent`: it matches the contract and its sibling. Cite the `contract_line` you checked it against. A listed exception, in its place, is consistent: cite it.
    - `needs-revision`: name the `region`, the `contract_line` it breaks, and the `evidence`. Only for a real contract line; no line means it is not a revision.
@@ -78,15 +82,7 @@ You are the critic: a fresh session that has not seen how the change was made. J
 
 ## Match (`/visual match`)
 
-Rebuild what the user points at in their own code, then prove it with a score. Done is when `match` exits 0, not when it looks right to you.
-
-1. **Scope.** State the reference, the destination file or route, the stack, and the level. `structure` (0.80 of pixels): "like this, with our brand". `faithful` (0.90, default): "clone this". `exact` (0.97): "pixel-perfect". Ask only when two readings lead to different work.
-2. **Reference.** An image as given. A URL: screenshot it at the viewport you will ship with the project's capture tool (Playwright when nothing else). Save it under `.claude/visual/match/<name>/reference.png`.
-3. **Build** with the project's own stack and tokens: tokens, layout, type, paint, then media. Take sizes and colors from the reference, not from memory of similar sites.
-4. **Score.** Capture the build at the reference's size, then `node <skill-dir>/visual.mjs match <reference.png> <capture.png> --out .claude/visual/match/<name>/round-<N> --level <level>`. It passes when the whole frame and the reference's content both clear the bar (`layout`, any color, for structure; `content` for the others), so an empty page of the right background fails. Open `diff.png`, fix the top hotspot (or the top 2-3 if they share a cause), recapture, score again.
-5. **Stop** at a pass or after 5 rounds. Report the score per round. After 5, list each area that still differs with the reason (licensed font, missing asset, motion).
-
-Never game the score: no screenshot of the reference embedded in the build, no iframe of it, no editing files under `.claude/visual/match/`, no lowering the level. Use the user's own assets and copy; say which reference assets you reused. Pixels only: motion is not scored here (try `NiazMorshed2007/reanimate`), so say so when the reference moves.
+Rebuild a screen or component to match a reference image, scored until `match` exits 0. Procedure: [match.md](match.md).
 
 ## Before you finish
 
@@ -95,6 +91,7 @@ Applies to audit, verify, critic, break and match. Report only checks that ran o
 | Mistake | Fix |
 | --- | --- |
 | A verdict on an image you did not open | Open every listed image after the last change, or drop the verdict |
+| A claim about small text, a thin line or a few pixels from a whole or shrunk frame | Crop it with `look.mjs crop` first, or say you could not see it |
 | A capture older than the head, or of an old build still running | Recapture after a restart; the loop rejects stale captures anyway |
 | A "defect" a code comment calls deliberate | Grep near the selector before writing it; it is `consistent` or `taste` |
 | `needs-revision` with no contract line | Make it `taste`, or a proposed contract line |

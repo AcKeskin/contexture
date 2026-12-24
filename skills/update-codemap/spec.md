@@ -182,6 +182,10 @@ Files changed most in the last 90 days:
 ## Layers
 - <LayerName>: <module>, <module>
 
+## Data
+Tables from schema, migration and model files, and the files that use them:
+- `<table>` (`<defining-file>`): <col>, <col>; refs <table>; used by `<file>`, `<file>`, +<N> more
+
 ## Dependencies
 - <module> → <module> (<weight>), <module> (<weight>)
 
@@ -295,7 +299,7 @@ Files changed most in the last 90 days:
 - Drives both `## Conventions detected` (same run) and `visualise-codemap`'s UML output (downstream).
 
 **Ordering rules (mandatory):**
-- Section order in the file: `# Architecture` header, then `## Overview`, `## Map`, `## Modules`, `## Conventions detected`, `## Hubs`, `## Symbol index`, `## Recent activity`, `## Entry points`, `## Layers`, `## Dependencies`, `## File deps`, `## References`, `## Class graph`, `## Call graph`, `## Call sequence`, then the per-module `## <module>/` groups. Sections with no content are omitted (except Overview and Modules, which are always emitted when any file exists).
+- Section order in the file: `# Architecture` header, then `## Overview`, `## Map`, `## Modules`, `## Conventions detected`, `## Hubs`, `## Symbol index`, `## Recent activity`, `## Entry points`, `## Layers`, `## Data`, `## Dependencies`, `## File deps`, `## References`, `## Class graph`, `## Call graph`, `## Call sequence`, then the per-module `## <module>/` groups. Sections with no content are omitted (except Overview and Modules, which are always emitted when any file exists).
 - `### <module>/` blocks inside `## Modules` ordered by module importance (sum of inbound edges) descending, ties alphabetical.
 - Per-module file groups in alphabetical order by module name.
 - Files within a group in alphabetical order by relative path.
@@ -403,11 +407,14 @@ Written beside `codemap.md` on every non-dry run, uncapped, deterministic (keys 
     "values": ["<enum value>"] }],
   "calls": [{ "file": "<rel>", "caller": "<fn>", "callee": "<fn or Type.method>" }],
   "callSequences": [{ "file": "<rel>", "caller": "<fn>", "callees": ["<fn>"] }],
+  "data": [{ "name": "<table>", "files": ["<rel>"], "columns": ["<col>"], "refs": ["<table>"], "usedBy": ["<rel>"], "usedByMore": 0 }],  // when any table is found
   "ambiguousImports": { "count": 3, "examples": [{ "from": "<rel>", "target": "config.h", "candidates": ["<rel>"] }] }  // when any; first 50
 }
 ```
 
 `"git": { "activityDays": 90, "historyDays": 365 }` sits after `updated` when the project is in git.
+
+**Data tables** (`datastore.mjs`, regex). Defined by SQL `CREATE TABLE` (in `.sql` files and in code strings), Prisma `model` (`@@map` names the table), Drizzle `pgTable`/`sqliteTable`/`mysqlTable`, and EF Core `DbSet<T> Name` plus migration `CreateTable(name: ...)`. Same name in several files merges into one table; a table created in a test file is a fixture, so the test counts only as a user, listed after code. A file uses a table when it has `FROM`/`JOIN`/`INTO`/`UPDATE <table>` (import lines skipped), a Prisma call `.<model>.findMany(` and the like, a Drizzle `.from(<var>)`/`insert(<var>)`, or an EF `db.<DbSet>` / `Set<Entity>()`. Tables are listed most-used first; the size cap trims Data after File deps and always keeps the 10 most-used; `usedBy` keeps the first 8 files. Columns are names only; types, indexes and views are left out. Other ORMs (SQLAlchemy, Django, JPA, Ecto) are not read yet.
 
 **Imports that match several files.** A bare include or module name that matches more than one file goes to the one in the importer's module, then the one sharing the longest folder path with the importer. When two are still equally near, there is no edge and the import is counted in `ambiguousImports`: a missing edge is safer than a wrong one between unrelated parts.
 

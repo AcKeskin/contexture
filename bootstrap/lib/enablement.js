@@ -12,7 +12,7 @@
 //                           rulePrime, fileHistory, compactSnapshot,
 //                           editChecks, codemapNudge, codemapRefresh,
 //                           subagentRules, loopGuard, commandFacts,
-//                           proseLint, killGuard, searchGuard, outgoingText, outputTrim, rereadStub, skillTrace, testsFresh, diskGuard,
+//                           proseLint, killGuard, searchGuard, searchBudget, outgoingText, outputTrim, rereadStub, skillTrace, testsFresh, diskGuard,
 //                           sessionTitle, cloneGate,
 //                           inbox : bool }  (each independently toggleable)
 //
@@ -53,6 +53,7 @@ const DEFAULT_ENABLED = {
     proseLint: true,
     killGuard: true,
     searchGuard: true,
+    searchBudget: true,
     outgoingText: true,
     outputTrim: true,
     rereadStub: true,

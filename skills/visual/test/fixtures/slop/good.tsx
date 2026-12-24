@@ -6,6 +6,7 @@ export function Settings({ items }) {
       <input id="email" type="email" placeholder="Work email" />
       <button className="bg-teal-700 text-white transition-colors focus-visible:ring-2">Save</button>
       <h2 className="text-sm font-semibold">Members</h2>
+      <blockquote><em className="font-serif italic">We ship on Fridays.</em></blockquote>
       <span className="text-sm text-muted">Last synced</span>
       <button className="text-sm disabled:opacity-40" disabled>Retry</button>
       <p>{items.length} members. Changes apply on the next sync.</p>

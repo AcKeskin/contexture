@@ -35,7 +35,7 @@ It prints one finding per line and exits 1 when there are any. Exit 2 means the 
 
 ## Look at the shots
 
-Open each PNG. Name at least one defect from this list, or say for each item why it does not apply:
+Open each PNG. First write what the diagram shows (boxes, arrows, labels you can read), then compare that with the SVG source: names and values come from the source, the shot only shows how it came out. Crop any label or arrow end you are unsure of with the visual skill's `look.mjs crop` before you call it fine. Then name at least one defect from this list, or say for each item why it does not apply:
 
 - text clipped, overlapping, or too small to read at 100%
 - a label sitting away from its own arrow

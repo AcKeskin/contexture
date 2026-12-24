@@ -13,6 +13,7 @@ import { Worker } from 'node:worker_threads';
 import { isTest, reach } from './affected-tests.mjs';
 import { aliasCandidates, buildToSource, loadProjectPaths } from './project-paths.mjs';
 import { extractRefs, resolveRef } from './refs.mjs';
+import { isDataCandidate, extractData, buildDataTables, renderDataSection } from './datastore.mjs';
 import { detectModuleRoots, makeModuleOf, manifestDescription } from './modules.mjs';
 import { extractWithTreeSitter, isTreeSitterLang, initTreeSitter } from './treesitter.mjs';
 
@@ -1289,7 +1290,7 @@ function buildSymbols(astSymbols, exports, classes, text) {
 // purpose, outline, resolved imports and importers, tests that reach the file, git
 // activity), module edges, every class and every in-scope call edge. Deterministic: no
 // timestamps beyond the day, keys in sorted order.
-function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact }) {
+function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact, dataTables = [] }) {
   const rev = new Map();
   for (const [src, targets] of fileEdges.entries()) {
     for (const t of targets) {
@@ -1356,7 +1357,7 @@ function buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges,
   const ambiguous = ambiguousImports.length
     ? { ambiguousImports: { count: ambiguousImports.length, examples: [...ambiguousImports].sort((x, y) => x.from.localeCompare(y.from) || x.target.localeCompare(y.target)).slice(0, AMBIGUOUS_EXAMPLES) } }
     : {};
-  return { version: 1, project: projectName, updated: today, ...git, entryPoints, files, modules, classes, calls, callSequences, ...ambiguous };
+  return { version: 1, project: projectName, updated: today, ...git, entryPoints, files, modules, classes, calls, callSequences, ...(dataTables.length ? { data: dataTables } : {}), ...ambiguous };
 }
 
 // Parse many files at once: worker threads each run tree-sitter on part of `jobs`
@@ -1407,9 +1408,9 @@ function loadPreviousCodemap(codemapPath) {
 // stale read. The cache is advisory: a miss just means "re-extract", so it can never
 // produce a wrong map, only a slower one.
 // Bumped on cached-entry schema changes (v2 added `calls`; v3 added `defines`; v4 added
-// `callSeq`; v5 added `callResolution`; v7 re-derives file roles; v8 re-derives purposes; v9 adds `lines`, `hash`, `symbols`; v10 adds `refs`) — an older entry lacks the field, so the bump forces a
+// `callSeq`; v5 added `callResolution`; v7 re-derives file roles; v8 re-derives purposes; v9 adds `lines`, `hash`, `symbols`; v10 adds `refs`; v13 adds `data`) — an older entry lacks the field, so the bump forces a
 // one-time cold rebuild rather than a partial read.
-const CACHE_VERSION = 12;
+const CACHE_VERSION = 13;
 
 function loadExtractCache(cachePath) {
   try {
@@ -1804,6 +1805,8 @@ const TRIM_ORDER = [
   { heading: '## Symbol index', unit: 'line', floor: 1 },
   { heading: '## Call graph', unit: 'section' },
   { heading: '## File deps', unit: 'section' },
+  // Data keeps its 10 most-used tables (heading, intro line, 10 rows) at any cap.
+  { heading: '## Data', unit: 'line', floor: 12, what: 'least-used tables' },
   { heading: '## Conventions detected', unit: 'line', floor: 1, what: 'least-used conventions' },
   { heading: '## Hubs', unit: 'line', floor: 1 },
   { unit: 'files' },
@@ -2065,6 +2068,7 @@ async function main() {
   const fileCallResolution = new Map(); // rel → [{caller, callee, receiver, qualified, confidence}] (type-resolved call edges)
   const fileDefines = new Map(); // rel → function/method names defined in that file (call-graph resolution)
   const fileRefs = new Map(); // rel → raw doc/config path references (## References)
+  const fileData = new Map(); // rel → {tables, uses} for ## Data
   // Collected during the scan; feeds the C# namespace→file index that resolveImport
   // consults for `using` directives. Built after the loop so heads are read once.
   const namespaceByRel = new Map();
@@ -2109,6 +2113,7 @@ async function main() {
       groups.get(top).push({ rel: f.rel, purpose: cached.purpose, exports: cached.exports, classes: cached.classes, vendored: cached.vendored,
         size: cached.size, lines: cached.lines, hash: cached.hash, symbols: cached.symbols || [] });
       if (cached.refs && cached.refs.length) fileRefs.set(f.rel, cached.refs);
+      if (cached.data) fileData.set(f.rel, cached.data);
       if (cached.imports && cached.imports.length) moduleImports.set(f.rel, cached.imports);
       if (cached.namespace) namespaceByRel.set(f.rel, cached.namespace);
       if (cached.calls && cached.calls.length) fileCalls.set(f.rel, cached.calls);
@@ -2176,6 +2181,11 @@ async function main() {
     const symbols = vendored ? [] : buildSymbols(astSymbols, exports, classes, head.text);
     const refs = vendored ? [] : extractRefs(head.text, f.rel);
     if (refs.length) fileRefs.set(f.rel, refs);
+    let data;
+    if (!vendored && isDataCandidate(f.rel)) {
+      const d = extractData(head.text, f.rel);
+      if (d.tables.length || d.uses.length) { data = d; fileData.set(f.rel, d); }
+    }
     groups.get(top).push({ rel: f.rel, purpose, exports, classes, vendored, size: stamp ? stamp.size : head.text.length, lines, hash, symbols });
 
     let imports = [];
@@ -2207,11 +2217,12 @@ async function main() {
     }
 
     // Store this run's extraction so the next regen can skip it if unchanged.
-    if (stamp) nextCache[f.rel] = { ...stamp, purpose, exports, classes, vendored, imports, namespace, calls, callSeq, callResolution, defines, lines, hash, symbols, refs };
+    if (stamp) nextCache[f.rel] = { ...stamp, purpose, exports, classes, vendored, imports, namespace, calls, callSeq, callResolution, defines, lines, hash, symbols, refs, ...(data ? { data } : {}) };
   }
   if (!args.noCache) log(args, `cache: ${cacheHits} hits, ${cacheMisses} misses`);
 
   const fileIndex = buildFileIndex(allFiles, namespaceByRel);
+  const dataTables = buildDataTables(fileData);
   const topLevelDirs = new Set(groups.keys());
 
   // Edges. Two layers:
@@ -2492,6 +2503,7 @@ async function main() {
     for (const l of config.layers) out += `- ${l.name}: ${l.modules.join(', ')}\n`;
     out += `\n`;
   }
+  out += renderDataSection(dataTables);
   if (moduleEdges.size) {
     out += `## Dependencies\n`;
     const sortedSources = [...moduleEdges.keys()].sort();
@@ -2778,7 +2790,7 @@ async function main() {
   }
 
   // codemap.json: everything above, uncapped, plus per-file outline, tests and git data.
-  const json = buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact });
+  const json = buildCodemapJson({ projectName, today, groups, sortedGroups, fileEdges, refEdges, moduleEdges, manifestByModule, projectsByModule, allClassEntries, jsonCalls, jsonCallSeq, activity, entryPoints, impact, dataTables });
 
   // --map-tokens budget (document-size budget, default DEFAULT_MAP_TOKENS). Trims the
   // least-valuable sections first (see TRIM_ORDER) and logs what was dropped — no silent
