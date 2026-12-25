@@ -8,7 +8,7 @@ Read at step 10, before writing the plan.
    ---
    slug: <slug>
    version: <N>
-   status: active
+   status: active                     # `draft` with --no-ask
    spec: ../../specs/<slug>/v<M>.md   # pin to the spec version this plan is built against
    base: <short sha>                  # `git rev-parse --short HEAD` when the plan is written; /execute checks the plan's Files for changes since
    supersedes: v<N-1>.md              # omit on v1

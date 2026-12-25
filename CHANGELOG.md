@@ -28,6 +28,50 @@ File-level changes per public snapshot. Curate freely — this is the human-faci
 
 
 
+
+## 2026-12-25 — New --no-ask flag on /spec, /draft-plan, /execute, /review and /close-out for runs a program starts: no questions or offers, the recommended answer is taken and written down, and the last line is Saved:, Done:, Closed: or Stopped:; /spec --no-ask still asks what only the user decides, in as few cards as needed; /draft-plan writes draft plans and takes --comments; /execute refuses a draft plan without --approved and writes a progress file with --no-ask; /close-out --no-changelog and a warning when git ignores the archive; /review --since compares three dots and saves latest.json.
+
+_8 added, 23 changed, 0 removed._
+
+### Commands
+- changed `commands/close-out.md`
+- changed `commands/draft-plan.md`
+- changed `commands/execute.md`
+- changed `commands/review.md`
+- changed `commands/spec.md`
+
+### Docs
+- added `docs/no-ask-contract.md`
+- changed `docs/plan-execute-workflow.md`
+- changed `docs/reference.md`
+- changed `docs/review-organ.md`
+
+### Other
+- changed `.claude-plugin/marketplace.json`
+- changed `.claude-plugin/plugin.json`
+- changed `mods/contexture-ui/hooks/chain.ts`
+- changed `mods/contexture-ui/tests/chain.test.ts`
+
+### Skills
+- added `skills/close-out/no-ask.md`
+- added `skills/draft-plan/no-ask.md`
+- added `skills/execute/no-ask.md`
+- added `skills/execute/progress.mjs`
+- added `skills/execute/test/progress.test.mjs`
+- added `skills/review/no-ask.md`
+- added `skills/spec/no-ask.md`
+- changed `skills/close-out/SKILL.md`
+- changed `skills/draft-plan/SKILL.md`
+- changed `skills/draft-plan/reference.md`
+- changed `skills/draft-plan/templates.md`
+- changed `skills/execute/SKILL.md`
+- changed `skills/execute/reference.md`
+- changed `skills/review/SKILL.md`
+- changed `skills/review/reconciliation.md`
+- changed `skills/spec/SKILL.md`
+- changed `skills/spec/reference.md`
+- changed `skills/work-state/SKILL.md`
+
 ## 2026-12-24 — New /research skill with a search budget hook; ui-craft: brand brief (infer first, ask for gaps), fresh-eyes check, platforms and new tells; visual: vision rule, look.mjs, closer critic, align.mjs skips data-optical boxes, installs pngjs and pixelmatch on first image command; codemap Data section with tables and the files that use them; execute: opt-in blind spec tests; Godot runtime rules; Unity view_game region, zoom, numbered marks and screen_rects; write-tests plants one bug per target to check the tests can fail; coordinate: outward or hard-to-undo hand-offs need the user's OK; review findings start with their trigger; checkpoint --stuck route after the third rework.
 
 _27 added, 60 changed, 0 removed._

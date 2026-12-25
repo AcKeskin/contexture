@@ -12,6 +12,10 @@ The scope chain's **terminus**. The forward chain (`envision → spec → draft-
 2. **Retire** — move the spent working artefacts (plan, blueprint, superseded spec versions) to a dated archive folder. The reconciled spec stays live; the working set becomes audit history.
 3. **Record** — emit **one** ship line to the canonical `CHANGELOG.md` (via [`update-changelog`](../update-changelog/SKILL.md)), not a hand-copy into three ledgers.
 
+**`--no-ask`** (a program started this, nobody reads the chat): read [no-ask.md](no-ask.md) first; it wins over every question, gate and offer below.
+
+**`--no-changelog`**, with or without it: skip step 4's `update-changelog` call, for projects that write the changelog at the release. The archive README then says `changelog: left out (--no-changelog)`, and the BACKLOG row stays.
+
 It collapses the "what's true now / what shipped" scatter across spec / ledgers / git into one reconcile-and-record act — leverage, not ceremony.
 
 **Where it sits.** The spec's done-criteria open the boundary ("what done means"); `/close-out` closes it ("done, here's the now-current spec, the working artefacts are retired"). `/checkpoint --scope corpus` *detects* intent-vs-shipped drift after the fact; `/close-out` *acts* to close that drift at ship time — they compose: checkpoint catches what drifted post-ship or what close-out missed.
@@ -75,17 +79,19 @@ The reconciled spec stays live. Everything the change consumed becomes audit his
 1. **Archive destination:** `.claude/archive/<YYYY-MM-DD>-<slug>/` (one folder per closed-out change, not per artefact). Resolve today's date.
 
 2. **What moves** (the spent working set — *not* the reconciled active spec):
-   - The active **plan** version + its superseded predecessors → `archive/<date>-<slug>/plans/`.
+   - The active **plan** version + its superseded predecessors, with any `v<N>.progress.json` → `archive/<date>-<slug>/plans/`.
    - The active **blueprint** version + predecessors → `archive/<date>-<slug>/docs/`.
    - **Superseded spec versions** (`v<K>.md`, `status: superseded`, including the just-superseded intent `v<M>.md`) → `archive/<date>-<slug>/specs/`. The active reconciled `v<M+1>.md` **stays** in `.claude/specs/<slug>/`.
    - The archive's `README.md` is **not** written here — it cites the changelog line, which § 4 composes. See § 4's last step.
 
-3. **Preview, then move.** List every source→dest move and ask **accept / skip-retire / cancel**:
+3. **Is the archive in git?** Run `git check-ignore -q .claude/archive/<date>-<slug>/README.md` (skip outside git). Exit 0 means git ignores the folder, so the archived plan goes when this checkout or worktree goes. Say so in the preview, in one line above the move list.
+
+4. **Preview, then move.** List every source→dest move and ask **accept / skip-retire / cancel**:
    - **accept** → perform the moves (mechanical — this is scripted, not narrated; use `git mv` when the artefacts are tracked so history follows, plain move otherwise).
    - **skip-retire** → leave artefacts in place (e.g. the user wants to keep the plan hot a while longer); proceed to record.
    - **cancel** → stop; nothing moved.
 
-4. **Update the moved trees' INDEX.** After a move, the source INDEX (`plans/INDEX.md`, `docs/INDEX.md`) no longer has rows for the closed-out slug — regenerate it from the remaining on-disk frontmatter (drop the archived rows). The specs INDEX keeps the slug (it now points at the reconciled active version). Do **not** create an INDEX inside the archive folder — the README is the archive's index.
+5. **Update the moved trees' INDEX.** After a move, the source INDEX (`plans/INDEX.md`, `docs/INDEX.md`) no longer has rows for the closed-out slug — regenerate it from the remaining on-disk frontmatter (drop the archived rows). The specs INDEX keeps the slug (it now points at the reconciled active version). Do **not** create an INDEX inside the archive folder — the README is the archive's index.
 
 Retire is **mechanical and reversible by a counter-move** — but it edits on-disk state, so it stays behind the preview gate. Never move without showing the move list.
 

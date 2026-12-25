@@ -5,7 +5,7 @@ description: "Review code from one or more angles — local code (/review [path 
 
 # review
 
-One review skill. What changes between a local review and a PR review is the **target** and the **default angles**; everything else (verify, rank, metrics, pick, walk, page, vault note, pack) is shared.
+Local and PR reviews differ only in the **target** and the **default angles**.
 
 **Who does what.** The model does the mechanical work: reads the code, follows every call to its callers and callees, checks guards and types, confirms lines, verifies. The human decides: they see metrics, where the change sits, a one-line `impact` per finding, and the trade-offs. Code stays folded until asked for. Never ask the human to trace a call or confirm a line.
 
@@ -23,7 +23,7 @@ Consumes [discover](../discover/SKILL.md), [deliver](../deliver/SKILL.md), the [
 | --- | --- |
 | `/review` | Whole project, respecting `.gitignore` |
 | `/review <path>` | Directory (recursive) or file |
-| `/review --since <ref>` | `git diff <ref>..HEAD --name-only`. Not a git repo → refuse and suggest `/review <path>` |
+| `/review --since <ref>` | `git diff <ref>...HEAD --name-only` (three dots: only this branch's changes). Not a git repo → refuse and suggest `/review <path>` |
 | `/review --pr [N] [path…]` | GitHub PR N (or the current branch's PR), optionally filtered to paths |
 
 Flags combine with any target:
@@ -36,6 +36,7 @@ Flags combine with any target:
 | `--vault` | Obsidian note: [vault-output.md](vault-output.md) for local targets, §10 for PRs |
 | `--expand` | Local vault output: force the subfolder layout |
 | `--full` | Repeat run: re-read every file, ignoring the receipt (§4b) |
+| `--no-ask` | Started by a program: read [no-ask.md](no-ask.md); it wins over every gate |
 
 Natural language: infer the target and flags ("save to Obsidian" → `--vault`).
 

@@ -51,7 +51,7 @@ Typical use:
 | `/review` | Entire project. Respects `.gitignore` when present | Yes | Yes — `<scope_slug>=project` |
 | `/review <path>` (directory) | Directory recursively | Yes | Yes — `<scope_slug>=<path-kebab>` |
 | `/review <path>` (single file) | One file | No | Yes — `<scope_slug>=<path-with-extension>` |
-| `/review --since <ref>` | Files changed since the git ref. Bails cleanly when not a git repo | No | **No** — `--since` runs are ephemeral |
+| `/review --since <ref>` | Files changed since the git ref. Bails cleanly when not a git repo | No | Only `latest.json`, under `since-<ref-slug>/`; never a baseline |
 | `/review --pr [N] [path…]` | A GitHub PR's diff via `gh`, optionally path-filtered; >30 files guard | No | PR vault note (SKILL.md §10) + `.claude/reviews/pr-<NNN>/` json |
 
 **>50 files guard.** Review asks the user to narrow before proceeding on very large scopes. Explicit `y` overrides.
@@ -207,14 +207,14 @@ This is how prep + review become better than checklists: they learn from being w
 
 ## Repeat runs and the persistent artefact
 
-Each `/review` run that has a stable scope (everything except `--since`) writes its full report to `<project-root>/.claude/reviews/<scope-slug>/`. The artefact is the substrate the next run reconciles against.
+Each `/review` run that has a stable scope (everything except `--since`) writes its full report to `<project-root>/.claude/reviews/<scope-slug>/`. The artefact is the substrate the next run reconciles against. A `--since` run saves only `latest.json`, never a baseline.
 
 **Slug derivation:**
 
 - `/review` → `slug = project`
 - `/review src/auth/` → `slug = src-auth` (path with separators kebab-cased, trailing slash dropped)
 - `/review src/auth/middleware.ts` → `slug = src-auth-middleware-ts` (extension included for one-file slugs)
-- `/review --since <ref>` → not persisted (ephemeral)
+- `/review --since <ref>` → `slug = since-<ref-slug>`, only `latest.json`, never a baseline
 
 **Versioning** — versioned artefacts evolve by appending a new version with a supersedes pointer, never by overwriting:
 
@@ -266,4 +266,4 @@ Every review runs angles ([angles.md](../skills/review/angles.md)). Defaults run
 - **Orientation block missing on a scope you expected it for.** Orientation runs only for unscoped or directory-scoped invocations. `/review src/auth/middleware.ts` (single file) and `/review --since HEAD~5` skip it deliberately. Pass a directory or run unscoped if you want orientation.
 - **"Things that look bad but are actually fine" section is empty.** Not allowed without an explicit one-line justification. If review produced an empty section without justification, that's a skill bug — re-run and check the output. Genuinely empty is acceptable on very narrow scopes (one or two files) but the justification line must say so.
 - **Repeat-run baseline at malformed.** Review logs a one-line warning in the report header and proceeds as fresh. The prior `latest.md` is left untouched. Inspect it manually and either fix the frontmatter / table or delete it before the next run.
-- **Persistent artefact didn't get written.** Either you ran `/review --since` (intentional — `--since` runs are not persisted), the write step failed (check `.claude/reviews/<slug>/` for partial state — review writes atomically, so partial state means an explicit failure was reported in the run summary), or the project root isn't writable.
+- **Persistent artefact didn't get written.** Either you ran `/review --since` (it saves only `latest.json`, under `since-<ref-slug>/`), the write step failed (check `.claude/reviews/<slug>/` for partial state — review writes atomically, so partial state means an explicit failure was reported in the run summary), or the project root isn't writable.

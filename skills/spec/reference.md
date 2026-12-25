@@ -6,7 +6,7 @@ This section is the **single canonical statement** of the versioning mechanics f
 
 - `version` is monotonic per slug. Never reused, never decremented.
 - `status` transitions: `draft → active → superseded` (normal evolution) or `* → abandoned` (explicit dead-end).
-- Exactly one version per slug carries `status: active` at any time. Evolve flow enforces this.
+- Exactly one version per slug carries `status: active` at any time. Evolve flow enforces this. A plan written with `--no-ask` is a `draft` beside the active one until `/execute --approved`; INDEX shows the draft.
 - `supersedes` is the relative filename of the immediate predecessor. `superseded_by` is the inverse, written when the next version takes over.
 - `created` is the date the version was written. Never edited after creation.
 - `description` is one line, used by INDEX. Edit it freely as the spec evolves.

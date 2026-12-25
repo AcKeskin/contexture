@@ -62,7 +62,7 @@ After §7, write the run's results to `<project-root>/.claude/reviews/<scope-slu
 - `/review` → `slug = project` (whole-project default).
 - `/review src/auth/` → `slug = src-auth` (path with separators → kebab; trailing slash dropped).
 - `/review src/auth/middleware.ts` → `slug = src-auth-middleware-ts` (extension included for single-file slugs).
-- `/review --since HEAD~5` → **do not persist.** `--since` runs are ephemeral by nature; the file set is git-state-dependent and there is no stable scope to baseline against. Skip §7b for `--since` invocations.
+- `/review --since HEAD~5` → `slug = since-head-5` (the ref in lower case, each run of other characters as one `-`). **Only `latest.json` is saved**, through `save-run.mjs <slug> latest <tmp>`: no `v<N>` files, no md, no receipt. The file set depends on git state, so it is never a baseline for §4b; it is there for `walk`, the page and other programs to read.
 
 **Versioning** — versioned artefacts evolve by appending a new version with a supersedes pointer, never by overwriting:
 - If `latest.md` exists: rename to `v<N>.md` where `N` = highest existing `v<N>.md` + 1 (or 1 if none).

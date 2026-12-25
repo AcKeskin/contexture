@@ -53,7 +53,8 @@ Walk the trees and classify each stage as `missing` / `present` / `stale` / `don
   - **Record the active spec version `vM`** — the plan-staleness check needs it.
 - **plan** — `.claude/plans/<slug>/` active version (via `.claude/plans/INDEX.md`).
   - Spec `missing` → plan is `blocked` (gap: "no spec").
-  - No active plan → `missing`.
+  - No active or draft plan → `missing`.
+  - The INDEX's current version is `status: draft` → the checks below, with "draft, not approved" in the detail.
   - Active plan present, read its `spec:` frontmatter pin (`../../specs/<slug>/v<K>.md` → version `vK`). A plan whose `spec:` is `none` (the `--task` convention) is **exempt from the stale-pin check** — report it `present` with the note "task plan, no spec pin." **Otherwise compare `vK` to the spec's active `vM`:**
     - `vK == vM` → `present`.
     - `vK <  vM` → **`stale`** — the load-bearing finding. Name it: "plan pins spec v<K>, active spec is v<M>."
@@ -68,7 +69,7 @@ Walk the trees and classify each stage as `missing` / `present` / `stale` / `don
   - spec missing → `next: /spec <slug>`
   - spec done, plan missing → `next: /draft-plan <slug>`
   - plan stale → `next: /draft-plan <slug> (spec v<M> active, plan pins v<K> — stale)`
-  - plan present, execute not done → `next: /execute <slug>`
+  - plan present, execute not done → `next: /execute <slug>`; a draft plan → `next: /execute <slug> --approved (v<N> is a draft, read it first)`
   - execute done, archive missing → `next: /close-out <slug>`
   - archive done → `next: — chain closed for <slug>.`
   - (blueprint, being optional, is offered as a *secondary* suggestion when plan is present and blueprint missing — never the primary `next:`.)

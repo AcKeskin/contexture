@@ -10,6 +10,7 @@ Forms:
 - `/spec <slug>` — named slug; create `v1.md` if new, else evolve the active version.
 - `/spec <slug> --new` — explicit fresh slug; refuse if `<slug>` already exists in INDEX.
 - `/spec <slug> --abandon` — mark the active version `abandoned`; no new file written.
+- `--no-ask` — a program started it: only what you must decide, in as few cards as it takes, the rest assumed; ends with `Saved: <path>`.
 
 The skill opens with a use-case walk, interviews the user, runs a done-criteria probe, grounds the spec via `/discover`, writes the versioned file under `.claude/specs/<slug>/`, and reconciles INDEX.md. It does not implement, plan, or execute.
 

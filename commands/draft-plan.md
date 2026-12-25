@@ -9,6 +9,8 @@ Forms:
 - `/draft-plan` — resolve the slug from the active specs (default, sole active, or ask).
 - `/draft-plan <slug>` — plan against `.claude/specs/<slug>/` active version.
 - `/draft-plan <slug> --task "<text>"` — degraded mode: no spec, the text is the input.
+- `/draft-plan <slug> --comments "<text>"` — change a draft plan in place, same version.
+- `--no-ask` — a program started it: write the plan at once as a `draft`; ends with `Saved: <path>`.
 
 The skill preps architectural rules, grounds via `/discover`, confirms the use cases with you, drafts steps each tracing to the spec's done-criteria, presents the plan for accept/edit/reject (nothing written until accepted), then writes `.claude/plans/<slug>/v<N>.md` pinned to the spec version and reconciles INDEX.md. It does not implement or execute.
 

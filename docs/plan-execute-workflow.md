@@ -105,6 +105,10 @@ Three organs fire near the end of work, and they're easy to confuse. They differ
 
 Rule of thumb: **`/recap` = the session, `/close-out` = the feature, `/checkpoint` = the judgment.** They compose — a session-end `/recap` will *offer* `/close-out` for any feature that shipped during it.
 
+### Started by a program (`--no-ask`)
+
+`/spec`, `/draft-plan`, `/execute`, `/review` and `/close-out` take `--no-ask` for runs a program starts, where nobody reads the chat. They take the recommended answer at each gate, write it down, and end with one line: `Saved:`, `Done:`, `Closed:` or `Stopped: <why>`. The approval stays a person's: `/draft-plan --no-ask` writes a `draft` plan, `--comments "<text>"` changes it in place, and `/execute` refuses it without `--approved`. While it runs, `/execute --no-ask` keeps `v<N>.progress.json` beside the plan. The rules: [no-ask-contract](no-ask-contract.md).
+
 ## When to skip
 
 Anthropic's rule: *"if you could describe the diff in one sentence, skip the plan."*

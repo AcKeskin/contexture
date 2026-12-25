@@ -5,9 +5,9 @@ description: "Run a plan step-by-step with verification gates, honoring the auto
 
 # execute
 
-The execute organ. Consumes [prep](../prep/SKILL.md) for per-step rule re-load on boundary crossings; consumes [discover](../discover/SKILL.md) indirectly via prep.
+The implementation phase of the `spec → plan → execute → review → close-out` workflow. It runs a plan step-by-step with verification gates, and uses [prep](../prep/SKILL.md) to re-load rules on boundary crossings. It does not plan, does not draft, does not commit.
 
-Execute is the implementation phase of the `spec → plan → execute → review → close-out` workflow. It runs a plan step-by-step with verification gates. It does not plan, does not draft, does not commit.
+**`--no-ask`** (a program started this, nobody reads the chat): read [no-ask.md](no-ask.md) first; it wins over every question, gate and offer below.
 
 ## When to run
 
@@ -26,6 +26,7 @@ Execute is the implementation phase of the `spec → plan → execute → review
   - **Explicit path** (`/execute <path>`) — use the path verbatim. Required when targeting a non-active version.
   - **Legacy fallback** — if no slug / path resolves AND `$CLAUDE_PROJECT_DIR/PLAN.md` exists at project root, use it with a one-time deprecation note: *"Reading legacy PLAN.md at project root — new plans go under `.claude/plans/<slug>/v<N>.md`. Run `/draft-plan <slug>` to migrate."*
 - **Starting step.** Default: 1. Override via `--from N` — skips steps 1..N-1 (assumes they were done outside the skill).
+- **`--approved`** — the user approved this draft plan. Never add it yourself.
 - **User confirmation on delegation prompts and on verification failures.** Collaborator principle — no silent choices.
 
 ## Procedure
@@ -61,8 +62,6 @@ If parsing produces zero steps, stop:
 If a step is missing a verification line, stop:
 
 > Step N has no verification. Execute will not advance blind. Add a Verification line to the plan.
-
-Anchoring on verification is deliberate — that's the discipline this skill enforces.
 
 ### 1.5 Drift check
 
@@ -179,7 +178,7 @@ Skip the offer on `abort completion` (nothing shipped). A `--task` run still get
 
 ## What execute does not do
 
-See [reference.md](reference.md), *What execute does not do*: no plan drafting, no hidden progress file, no trust in subagent self-reports, no auto-confirmed done-criteria.
+See [reference.md](reference.md), *What execute does not do*: no plan drafting, no hidden progress file (only `--no-ask` writes one), no trust in subagent self-reports, no auto-confirmed done-criteria.
 
 ## Edge cases
 
@@ -189,11 +188,13 @@ See [reference.md](reference.md), *What execute does not do*: no plan drafting, 
 
 - **Inconsistent heading shapes** (`## Step 2: <goal>` then `## step three: <goal>`). Warn and best-effort parse numeric prefix. If no numeric prefix is recoverable, stop and ask the user to fix the plan.
 
+- **Plan status is `draft`.** Refuse, unless `--approved` was given: [reference.md](reference.md), *Draft plans*.
+
 - **Plan status is `superseded` or `abandoned`.** Warn before running:
 
   > Plan <slug> v<N> is `<status>`. Running it anyway? (y/N)
 
-  Default behaviour is to stop unless the user confirms. The warning lets `/execute <path>` re-run an old version intentionally without surprise.
+  Default: stop unless the user confirms.
 
 - **Subagent summary missing verification evidence.** Treat the step as unverified; run the verification in the main context before advancing.
 

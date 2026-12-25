@@ -15,6 +15,7 @@ Flags (combine with any target):
 - `--pack` — a plain-language pack first: metrics, structure, call flow, how to build on it, performance.
 - `--artifact` — open the review as a page (Claude artifact, or a local HTML file).
 - `--vault` — write an Obsidian note with tick-box picks.
+- `--no-ask` — a program started it: ask nothing, change no code, always save; ends with `Saved: <path>`.
 
 Examples:
 

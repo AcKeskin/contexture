@@ -108,16 +108,22 @@ function specStage(spec: Versioned | undefined): { stage: Stage; isReady: boolea
   return { stage: { name: 'spec', status: 'present', detail: `${v}, no done criteria` }, isReady: true }
 }
 
+// A plan written by `/draft-plan --no-ask`; /execute refuses it without --approved.
+function isDraft(plan: Versioned | undefined): boolean {
+  return plan !== undefined && frontmatter(plan.text).get('status') === 'draft'
+}
+
 function planStage(files: SlugFiles, spec: Stage): Stage {
   const plan = files.plan
   const pin = plan ? specPin(plan.text) : undefined
-  if (plan && pin === 'none') return { name: 'plan', status: 'present', detail: `v${plan.version}, task plan` }
+  const draft = isDraft(plan) ? ' draft' : ''
+  if (plan && pin === 'none') return { name: 'plan', status: 'present', detail: `v${plan.version}${draft}, task plan` }
   if (spec.status === 'missing') return { name: 'plan', status: 'blocked', detail: 'no spec' }
   if (!plan) return { name: 'plan', status: 'missing', detail: '' }
   if (typeof pin === 'number' && files.spec && pin < files.spec.version) {
     return { name: 'plan', status: 'stale', detail: `pins spec v${pin}, active spec is v${files.spec.version}` }
   }
-  return { name: 'plan', status: 'present', detail: `v${plan.version}` }
+  return { name: 'plan', status: 'present', detail: `v${plan.version}${draft}` }
 }
 
 function executeStage(slug: string, total: number, progress: Progress | undefined): Stage {
@@ -129,14 +135,14 @@ function executeStage(slug: string, total: number, progress: Progress | undefine
   return { name: 'execute', status: 'unknown', detail: 'no run seen this session' }
 }
 
-function nextAction(slug: string, isTaskPlan: boolean, spec: ReturnType<typeof specStage>, plan: Stage, execute: Stage): string {
-  if (isTaskPlan) return execute.status === 'done' ? `/close-out ${slug}` : `/execute ${slug}`
+function nextAction(slug: string, run: string, isTaskPlan: boolean, spec: ReturnType<typeof specStage>, plan: Stage, execute: Stage): string {
+  if (isTaskPlan) return execute.status === 'done' ? `/close-out ${slug}` : run
   if (spec.stage.status === 'missing') return `/spec ${slug}`
   if (!spec.isReady) return `/spec ${slug} (${spec.stage.detail})`
   if (plan.status === 'missing') return `/draft-plan ${slug}`
   if (plan.status === 'stale') return `/draft-plan ${slug} (stale)`
   if (execute.status === 'done') return `/close-out ${slug}`
-  return `/execute ${slug}`
+  return run
 }
 
 export function resolveSlug(slug: string, files: SlugFiles, progress?: Progress): SlugState {
@@ -152,8 +158,9 @@ export function resolveSlug(slug: string, files: SlugFiles, progress?: Progress)
     { name: 'blueprint', status: files.hasBlueprint ? 'present' : 'missing', detail: 'optional' },
     execute,
   ]
+  const run = isDraft(files.plan) ? `/execute ${slug} --approved (draft, read it first)` : `/execute ${slug}`
   const cases = (files.plan && useCases(files.plan.text)) ?? (files.spec && useCases(files.spec.text))
-  return { slug, stages, next: nextAction(slug, isTaskPlan, spec, plan, execute), steps, ...(cases ? { useCases: cases } : {}) }
+  return { slug, stages, next: nextAction(slug, run, isTaskPlan, spec, plan, execute), steps, ...(cases ? { useCases: cases } : {}) }
 }
 
 const STEP_DONE = /✓ Step (\d+) complete: ([^\n]*?)(?:\. Verified|\n|$)/g

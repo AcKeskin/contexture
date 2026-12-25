@@ -65,6 +65,21 @@ test('no spec blocks the plan unless the plan is a task plan', () => {
   expect(task.next).toBe('/execute x')
 })
 
+test('a draft plan is next as /execute --approved', () => {
+  const draft = (pin: string) => PLAN(pin).replace('---\n', '---\nstatus: draft\n')
+  const s = resolveSlug('auth', {
+    hasVision: false,
+    hasBlueprint: false,
+    spec: { version: 1, text: SPEC_DONE },
+    plan: { version: 1, text: draft('../../specs/auth/v1.md') },
+  })
+  expect(s.stages[2]?.detail).toBe('v1 draft')
+  expect(s.next).toBe('/execute auth --approved (draft, read it first)')
+  const task = resolveSlug('x', { hasVision: false, hasBlueprint: false, plan: { version: 2, text: draft('none') } })
+  expect(task.stages[2]?.detail).toBe('v2 draft, task plan')
+  expect(commandOf(task.next)).toBe('/execute x --approved')
+})
+
 test('a legacy spec with no done criteria still lets the plan run', () => {
   const s = resolveSlug('x', {
     hasVision: false,

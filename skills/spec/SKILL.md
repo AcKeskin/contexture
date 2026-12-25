@@ -5,7 +5,9 @@ description: Interview the user in detail using AskUserQuestion, then write a ve
 
 # spec
 
-Run the `spec` flow — interview-driven requirements capture that lands a versioned spec file. Upstream of `/draft-plan`; downstream of `/envision`. Every non-trivial feature gets a spec before a plan is drafted against it.
+Run the `spec` flow — interview-driven requirements capture that lands a versioned spec file. Upstream of `/draft-plan`; downstream of `/envision`.
+
+**`--no-ask`** (a program started this, nobody reads the chat): read [no-ask.md](no-ask.md) first; it wins over every question, gate and offer below.
 
 ## When to run
 
@@ -24,7 +26,7 @@ Do **not** auto-fire. Do **not** run for one-line fixes, refactors, or tasks wit
 - `/spec <slug> --questionnaire [<recipient>]` — write a questionnaire for the active spec's open questions that someone other than the user must answer (step 7.5). No new spec version.
 - `/spec <slug> --abandon` — mark the active version `abandoned` in both file frontmatter and INDEX. No new file written. Confirms before writing.
 
-`default` is a reserved slug — it is treated like any other slug structurally (folder, INDEX row, frontmatter), the only difference is the no-arg form resolves to it. Mixing `default` with named slugs in the same project is supported.
+`default` is a reserved slug: like any other, except that the no-arg form resolves to it. It can sit beside named slugs.
 
 ## Procedure
 

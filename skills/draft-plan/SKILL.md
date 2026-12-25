@@ -7,6 +7,8 @@ description: "Produce a versioned plan under `.claude/plans/{slug}/v{N}.md` from
 
 Turn an active spec (or a `--task` description) into a versioned, stepped plan, pinned to the spec version it was drafted against. Between `/spec` and `/execute`.
 
+**`--no-ask`** (a program started this, nobody reads the chat): read [no-ask.md](no-ask.md) first; it wins over every question, gate and offer below.
+
 ## When to run
 
 - `/draft-plan [<slug>] [--task "<text>"]`, or a request to plan out a specced feature, after `/spec` and before `/execute`.
@@ -18,6 +20,7 @@ Do **not** auto-fire. For a one-sentence change, the triviality check (step 7) w
 - `/draft-plan` (no slug) — resolve in this order: (1) if `default` is active in `.claude/specs/INDEX.md`, use it; (2) else if exactly one named slug is active, use it; (3) else list active slugs and ask.
 - `/draft-plan <slug>` — read `.claude/specs/<slug>/` active version, write `.claude/plans/<slug>/v<N>.md`.
 - `/draft-plan <slug> --task "<text>"` — degraded mode: no spec required, the text is the input. Slug still required for the output path. Use `default` for the no-decision case.
+- `/draft-plan <slug> --comments "<text>"` — change a `draft` plan in place, same version: [reference.md](reference.md), *Comments on a draft plan*.
 - `--quiet` — terse review gate: one accept/edit/reject prompt instead of an inline or outline walkthrough (step 9). Combinable with any form above.
 - `--cold` — run the cold read (step 8d) before the review gate. Also offered at the gate as `cold`.
 - `--executor cheap` — **strict drafting mode.** Draft the plan for an executor that does not share this conversation and reasons less capably: every step self-contained, every judgment call closed at draft time (step 8b). Default is `--executor main` (this context executes; today's behaviour). Combinable with any form above.
